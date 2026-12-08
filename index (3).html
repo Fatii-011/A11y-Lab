@@ -1,0 +1,2702 @@
+<!DOCTYPE html>
+<!--
+  A11y Lab — a hands-on accessibility learning and testing tool.
+  WHY lang="en": SC 3.1.1 Language of Page. Screen readers pick pronunciation rules from it.
+  WHY data-theme="system": the theme switcher starts by following the OS setting (prefers-color-scheme).
+-->
+<html lang="en" data-theme="system">
+<head>
+<meta charset="utf-8">
+<!-- WHY no maximum-scale / user-scalable=no: blocking pinch-zoom fails SC 1.4.4 on mobile. -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<!-- WHY a descriptive title (SC 2.4.2). JS updates it when the module tab changes, like a SPA route change. -->
+<title>Keyboard &amp; Screen Reader Lab – A11y Lab</title>
+<style>
+/* =====================================================================
+   1. THEME TOKENS
+   Every text/background pair below was checked for >= 4.5:1, and every
+   UI boundary (borders of inputs/buttons, focus ring) for >= 3:1 (SC 1.4.3, 1.4.11),
+   in all three themes.
+   ===================================================================== */
+:root {
+  --bg: #ffffff;
+  --surface: #f5f7fa;
+  --surface-2: #e9edf2;
+  --text: #1a1d21;
+  --muted: #4b5563;
+  --border: #6b7280;          /* 3:1+ against bg and surface: used for control boundaries */
+  --border-subtle: #c9d0d8;   /* decorative card outlines only (not a UI component boundary) */
+  --accent: #0a58ad;
+  --accent-text: #ffffff;
+  --accent-soft: #e6f0fb;
+  --focus: #0a58ad;
+  --pass: #11692f;
+  --pass-bg: #e7f5ec;
+  --fail: #b3261e;
+  --fail-bg: #fdecea;
+  --warn: #6b4500;
+  --warn-bg: #fff4d6;
+  --code-bg: #eef1f5;
+  --badge-bg: #1a1d21;
+  --badge-text: #ffffff;
+  color-scheme: light;
+}
+/* Follow the OS when the user picked "Match system" (prefers-color-scheme). */
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] {
+    --bg: #111418; --surface: #1a1f26; --surface-2: #242b34; --text: #e9edf2; --muted: #b9c1cc;
+    --border: #8a94a3; --border-subtle: #3a434f; --accent: #8cb8ff; --accent-text: #0b1320;
+    --accent-soft: #1d2b40; --focus: #8cb8ff; --pass: #7fd99a; --pass-bg: #13301e; --fail: #ff9a8f;
+    --fail-bg: #3a1714; --warn: #ffd27a; --warn-bg: #3a2c0a; --code-bg: #0c0f13;
+    --badge-bg: #e9edf2; --badge-text: #111418; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111418; --surface: #1a1f26; --surface-2: #242b34; --text: #e9edf2; --muted: #b9c1cc;
+  --border: #8a94a3; --border-subtle: #3a434f; --accent: #8cb8ff; --accent-text: #0b1320;
+  --accent-soft: #1d2b40; --focus: #8cb8ff; --pass: #7fd99a; --pass-bg: #13301e; --fail: #ff9a8f;
+  --fail-bg: #3a1714; --warn: #ffd27a; --warn-bg: #3a2c0a; --code-bg: #0c0f13;
+  --badge-bg: #e9edf2; --badge-text: #111418; color-scheme: dark;
+}
+:root[data-theme="hc"] {
+  --bg: #000000; --surface: #000000; --surface-2: #000000; --text: #ffffff; --muted: #ffffff;
+  --border: #ffffff; --border-subtle: #ffffff; --accent: #ffff00; --accent-text: #000000;
+  --accent-soft: #000000; --focus: #ffff00; --pass: #8cff9e; --pass-bg: #000000; --fail: #ffb3ad;
+  --fail-bg: #000000; --warn: #ffff00; --warn-bg: #000000; --code-bg: #000000;
+  --badge-bg: #ffff00; --badge-text: #000000; color-scheme: dark;
+}
+
+/* =====================================================================
+   2. BASE — relative units everywhere (rem/em/%) so the layout survives
+   200% text resize (SC 1.4.4) and 320 CSS px width (SC 1.4.10).
+   ===================================================================== */
+*, *::before, *::after { box-sizing: border-box; }
+html { font-size: 100%; } /* WHY 100%: respects the user's browser font-size preference */
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 1rem;
+  line-height: 1.55;
+  color: var(--text);
+  background: var(--bg);
+  overflow-wrap: break-word; /* long words/URLs wrap instead of forcing horizontal scroll */
+}
+[hidden] { display: none !important; }
+img, svg { max-width: 100%; }
+h1, h2, h3, h4 { line-height: 1.25; }
+h2 { font-size: 1.75rem; margin: 1.5rem 0 0.75rem; }
+h3 { font-size: 1.3rem; margin: 0 0 0.5rem; }
+h4 { font-size: 1.05rem; margin: 1rem 0 0.4rem; }
+p { margin: 0 0 0.75rem; }
+a { color: var(--accent); text-decoration: underline; text-underline-offset: 0.15em; }
+/* WHY links stay underlined: SC 1.4.1 — color alone must not distinguish links from text. */
+code, kbd, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92em; }
+code { background: var(--code-bg); padding: 0.05em 0.3em; border-radius: 0.25rem; }
+kbd { border: 1px solid var(--border); border-radius: 0.25rem; padding: 0 0.3em; background: var(--surface); }
+pre { background: var(--code-bg); padding: 0.75rem; border-radius: 0.4rem; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; border: 1px solid var(--border-subtle); }
+pre code { background: none; padding: 0; }
+.wrap { max-width: 82rem; margin: 0 auto; padding: 0 1rem; }
+
+/* Visually hidden but still read by screen readers. WHY not display:none: that hides from AT too. */
+.visually-hidden {
+  position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+
+/* =====================================================================
+   3. FOCUS INDICATOR (SC 2.4.7)
+   WHY two layers: a 3px outline in --focus plus a 2px inner ring in --bg.
+   The ring separates the outline from the component, so it stays visible
+   on light, dark and accent-colored backgrounds. Outlines (unlike box-shadow)
+   also survive Windows forced-colors mode.
+   WHY :focus-visible: mouse users don't get rings on click, keyboard users always do.
+   ===================================================================== */
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+/* Fallback for very old browsers without :focus-visible support */
+@supports not selector(:focus-visible) {
+  :focus { outline: 3px solid var(--focus); outline-offset: 2px; }
+}
+
+/* =====================================================================
+   4. SKIP LINK (SC 2.4.1) — off-screen until focused, then visible.
+   WHY not display:none: it must stay focusable for keyboard users.
+   ===================================================================== */
+.skip-link {
+  position: absolute; left: 0.5rem; top: -100rem; z-index: 1000;
+  background: var(--accent); color: var(--accent-text); padding: 0.75rem 1rem;
+  border-radius: 0.4rem; font-weight: 700; text-decoration: underline;
+}
+.skip-link:focus { top: 0.5rem; }
+
+/* =====================================================================
+   5. LAYOUT CHROME
+   ===================================================================== */
+.site-header { background: var(--surface); border-bottom: 1px solid var(--border-subtle); }
+.header-inner { display: flex; flex-wrap: wrap; gap: 0.75rem 2rem; align-items: center; justify-content: space-between; padding-top: 1rem; padding-bottom: 1rem; }
+.site-header h1 { margin: 0; font-size: 2rem; }
+.tagline { margin: 0.25rem 0 0; color: var(--muted); max-width: 46rem; }
+.theme-control { display: flex; flex-direction: column; gap: 0.25rem; }
+.theme-control label { font-weight: 600; }
+.module-nav { background: var(--surface); border-bottom: 2px solid var(--border); position: relative; }
+main { display: block; padding-bottom: 3rem; }
+main:focus-visible { outline-offset: -3px; }
+footer.site-footer { border-top: 1px solid var(--border-subtle); background: var(--surface); padding: 1.25rem 0; color: var(--muted); }
+footer.site-footer p { margin: 0.25rem 0; }
+
+/* =====================================================================
+   6. CONTROLS — every interactive target is at least 2.75rem (44px) tall
+   where practical (touch target guidance; SC 2.5.5 is AAA, but good practice).
+   ===================================================================== */
+button, input, select, textarea { font: inherit; color: inherit; }
+.btn, button.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
+  min-height: 2.75rem; min-width: 2.75rem; padding: 0.45rem 1rem;
+  border-radius: 0.4rem; border: 2px solid var(--accent);
+  background: var(--accent); color: var(--accent-text); font-weight: 600; cursor: pointer; text-align: center;
+}
+.btn-secondary { background: var(--bg); color: var(--text); border-color: var(--border); }
+.btn:hover { text-decoration: underline; }
+.btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.btn-secondary[aria-pressed="true"]::before { content: "✓"; font-weight: 700; }
+.btn-secondary[aria-pressed="false"]::before { content: "○"; }
+input[type="text"], input[type="email"], input:not([type]), select, textarea {
+  min-height: 2.75rem; padding: 0.45rem 0.6rem; background: var(--bg);
+  border: 1px solid var(--border); border-radius: 0.35rem; max-width: 100%;
+}
+textarea { min-height: 4.5rem; width: 100%; resize: vertical; }
+input[type="color"] { width: 3.5rem; height: 2.75rem; padding: 0.15rem; border: 1px solid var(--border); border-radius: 0.35rem; background: var(--bg); cursor: pointer; }
+input[type="checkbox"], input[type="radio"] { width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--accent); flex: none; }
+input[type="range"] { width: 100%; max-width: 20rem; min-height: 2.75rem; accent-color: var(--accent); }
+[aria-invalid="true"] { border: 2px solid var(--fail) !important; }
+fieldset { border: 1px solid var(--border-subtle); border-radius: 0.5rem; padding: 0.75rem 1rem 1rem; margin: 0 0 1rem; min-width: 0; }
+legend { font-weight: 700; padding: 0 0.35rem; }
+.field { display: flex; flex-direction: column; gap: 0.3rem; margin-bottom: 0.9rem; }
+.field label { font-weight: 600; }
+.hint { color: var(--muted); font-size: 0.92rem; margin: 0; }
+/* Larger clickable area for checkboxes/radios: the whole label row is the target. */
+.choice { display: flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; padding: 0.15rem 0.4rem; border-radius: 0.35rem; cursor: pointer; }
+.choice:hover { background: var(--surface-2); }
+.choices-inline { display: flex; flex-wrap: wrap; gap: 0 1rem; }
+.req { font-weight: 400; color: var(--muted); }
+.field-error { color: var(--fail); font-weight: 600; margin: 0; display: flex; gap: 0.4rem; align-items: baseline; }
+.btn-row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin: 0.5rem 0; }
+
+/* Pass/fail badges: WHY icon + text + color — never color alone (SC 1.4.1). */
+.badge { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.1rem 0.55rem; border-radius: 999px; font-weight: 700; border: 2px solid currentColor; white-space: nowrap; }
+.badge.pass { color: var(--pass); background: var(--pass-bg); }
+.badge.fail { color: var(--fail); background: var(--fail-bg); }
+.badge.warn { color: var(--warn); background: var(--warn-bg); }
+.badge .icon { font-size: 1.05em; line-height: 1; }
+
+.callout { border-left: 0.4rem solid var(--accent); background: var(--accent-soft); padding: 0.75rem 1rem; border-radius: 0 0.4rem 0.4rem 0; margin: 0 0 1rem; }
+.callout.warn { border-left-color: var(--warn); background: var(--warn-bg); }
+.callout > :last-child { margin-bottom: 0; }
+
+/* =====================================================================
+   7. TABS (WAI-ARIA tabs pattern) — shared by module tabs and the demo tabs
+   WHY flex-wrap: four long labels must wrap at 320px instead of scrolling.
+   WHY the selected state uses a thick bar + bold weight + background:
+   more than color alone indicates selection.
+   ===================================================================== */
+.tablist { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.tablist [role="tab"] {
+  min-height: 2.75rem; padding: 0.6rem 1rem; border: 2px solid transparent; border-bottom-width: 0.3rem;
+  background: transparent; color: var(--text); cursor: pointer; border-radius: 0.4rem 0.4rem 0 0; font-weight: 500;
+}
+.tablist [role="tab"]:hover { background: var(--surface-2); }
+.tablist [role="tab"][aria-selected="true"] { border-color: var(--border); border-bottom-color: var(--accent); background: var(--bg); font-weight: 700; }
+.main-tablist { padding-top: 0.5rem; }
+.main-tablist [role="tab"] { margin-bottom: -2px; }
+[role="tabpanel"] { padding-top: 0.25rem; }
+.demo-tabs [role="tabpanel"] { border: 1px solid var(--border); border-radius: 0 0.4rem 0.4rem 0.4rem; padding: 0.75rem 1rem; background: var(--bg); }
+
+/* =====================================================================
+   8. MODULE 1 LAYOUT
+   ===================================================================== */
+.m1-layout { display: grid; gap: 1.5rem; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 64rem) {
+  .m1-layout { grid-template-columns: minmax(0, 1fr) 21rem; }
+  .keylog { position: sticky; top: 0.75rem; max-height: calc(100vh - 1.5rem); overflow: auto; }
+}
+/* WHY minmax(0,1fr) + min-width:0: otherwise a wide table sets the column's minimum width and the page scrolls sideways at 320px. */
+.gallery { position: relative; display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr); }
+.gallery > *, .demo, .table-scroll { min-width: 0; }
+.card { background: var(--surface); border: 1px solid var(--border-subtle); border-radius: 0.6rem; padding: 1rem 1.1rem 1.1rem; }
+.demo { background: var(--bg); border: 1px dashed var(--border); border-radius: 0.5rem; padding: 1rem; margin: 0.5rem 0 1rem; }
+.explain { display: grid; gap: 0.75rem 1.25rem; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); }
+.explain h4 { margin-top: 0; }
+.explain ul { margin: 0; padding-left: 1.2rem; }
+.explain li { margin-bottom: 0.25rem; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin-bottom: 1rem; }
+
+/* Accordion */
+.accordion h4 { margin: 0; }
+.accordion-trigger {
+  display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 1rem;
+  min-height: 2.75rem; padding: 0.5rem 0.75rem; text-align: left; background: var(--surface);
+  border: 1px solid var(--border); border-radius: 0.35rem; cursor: pointer; font-weight: 600; margin-top: 0.4rem;
+}
+.accordion-trigger .chev { transition: transform 0.2s; }
+.accordion-trigger[aria-expanded="true"] .chev { transform: rotate(180deg); }
+.accordion-panel { padding: 0.6rem 0.75rem; border: 1px solid var(--border-subtle); border-top: 0; border-radius: 0 0 0.35rem 0.35rem; }
+
+/* Menu button */
+.menu-wrap { position: relative; display: inline-block; }
+[role="menu"] {
+  position: absolute; left: 0; top: calc(100% + 0.25rem); z-index: 20; min-width: 13rem; margin: 0; padding: 0.3rem;
+  list-style: none; background: var(--bg); border: 2px solid var(--border); border-radius: 0.4rem; box-shadow: 0 0.4rem 1rem rgba(0,0,0,0.2);
+}
+[role="menuitem"] { min-height: 2.75rem; display: flex; align-items: center; padding: 0.3rem 0.75rem; border-radius: 0.3rem; cursor: pointer; }
+[role="menuitem"]:hover, [role="menuitem"]:focus { background: var(--accent); color: var(--accent-text); }
+
+/* Dialog */
+.backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; padding: 1rem; z-index: 500; }
+.dialog { background: var(--bg); color: var(--text); border: 2px solid var(--border); border-radius: 0.6rem; padding: 1.25rem; width: min(32rem, 100%); max-height: calc(100vh - 2rem); overflow: auto; }
+.dialog h2 { margin-top: 0; font-size: 1.4rem; }
+
+/* Error summary */
+.error-summary { border: 3px solid var(--fail); background: var(--fail-bg); border-radius: 0.5rem; padding: 0.75rem 1rem; margin-bottom: 1rem; }
+.error-summary h4 { margin-top: 0; color: var(--fail); }
+.error-summary ul { margin: 0; padding-left: 1.2rem; }
+.form-grid { display: grid; gap: 0 1rem; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); }
+
+/* Toast / status */
+.toast-region:empty { display: none; }
+.toast-region { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.75rem; padding: 0.6rem 0.9rem; border: 2px solid var(--pass); background: var(--pass-bg); color: var(--text); border-radius: 0.4rem; font-weight: 600; }
+
+/* Tables */
+.table-scroll { overflow-x: auto; max-width: 100%; }
+table { border-collapse: collapse; width: 100%; }
+caption { text-align: left; font-weight: 700; padding: 0.25rem 0 0.5rem; }
+th, td { border: 1px solid var(--border-subtle); padding: 0.45rem 0.6rem; text-align: left; vertical-align: top; }
+thead th { background: var(--surface-2); }
+th[aria-sort] { background: var(--accent-soft); }
+.sort-btn { display: inline-flex; gap: 0.4rem; align-items: center; min-height: 2.75rem; width: 100%; padding: 0.25rem 0.25rem; background: none; border: 0; font-weight: 700; cursor: pointer; text-align: left; }
+.sort-btn:hover { text-decoration: underline; }
+.sort-icon { font-size: 0.9em; }
+
+/* Keyboard event log */
+.keylog { background: var(--surface); border: 2px solid var(--border); border-radius: 0.6rem; padding: 1rem; align-self: start; }
+.keylog h3 { font-size: 1.15rem; }
+.focus-now { background: var(--bg); border: 1px solid var(--border-subtle); border-radius: 0.4rem; padding: 0.5rem 0.6rem; font-size: 0.92rem; margin-bottom: 0.6rem; }
+.keylog-scroll { max-height: 22rem; overflow: auto; background: var(--bg); border: 1px solid var(--border); border-radius: 0.4rem; }
+.keylog ol { list-style: none; margin: 0; padding: 0; font-size: 0.88rem; }
+.keylog li { padding: 0.35rem 0.6rem; border-bottom: 1px solid var(--border-subtle); }
+.keylog li .k { font-weight: 700; }
+.keylog li.focus-entry { background: var(--accent-soft); }
+
+/* ARIA Inspector overlay. WHY aria-hidden on the overlay: it is a visual duplicate of
+   information that screen readers already get natively from each element. */
+.inspector-layer { position: absolute; inset: 0; pointer-events: none; z-index: 30; }
+.inspector-badge {
+  position: absolute; max-width: 18rem; padding: 0.05rem 0.35rem; font: 600 0.72rem/1.3 ui-monospace, Menlo, Consolas, monospace;
+  background: var(--badge-bg); color: var(--badge-text); border-radius: 0.25rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.inspector-outline { position: absolute; border: 2px dashed var(--badge-bg); border-radius: 0.2rem; }
+
+/* Focus demo backgrounds */
+.focus-demo { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.focus-demo > div { padding: 0.9rem; border-radius: 0.4rem; border: 1px solid var(--border-subtle); }
+.swatch-light { background: #ffffff; }
+.swatch-dark { background: #1a1d21; }
+.swatch-accent { background: var(--accent); }
+
+/* =====================================================================
+   9. MODULE 2
+   ===================================================================== */
+.cc-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); align-items: start; }
+.color-pair { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end; }
+.color-pair .field { margin-bottom: 0; }
+.ratio-display { font-size: 1.6rem; font-weight: 800; margin: 0.5rem 0 0.75rem; }
+.preview { border: 2px solid var(--border); border-radius: 0.5rem; padding: 1rem; }
+.preview .p-normal { font-size: 1rem; font-weight: 400; }
+.preview .p-large { font-size: 1.5rem; font-weight: 400; margin: 0.3rem 0; }       /* 24px regular = large */
+.preview .p-large-bold { font-size: 1.1666rem; font-weight: 700; margin: 0.3rem 0; } /* 18.66px bold = large */
+.preview .p-ui { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.4rem 0.8rem; border: 2px solid; border-radius: 0.35rem; margin-top: 0.4rem; }
+.sw { display: inline-block; width: 1.1rem; height: 1.1rem; border: 1px solid var(--text); border-radius: 0.2rem; vertical-align: middle; margin-right: 0.3rem; }
+.suggest-out { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin-top: 0.5rem; }
+.controls-grid { display: grid; gap: 0.25rem 1.25rem; grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); align-items: start; }
+.status-box { border: 2px solid var(--border); border-radius: 0.5rem; padding: 0.75rem 1rem; background: var(--surface); margin: 0.5rem 0 1rem; min-height: 3rem; }
+.status-box ul { margin: 0.25rem 0 0; padding-left: 1.2rem; }
+.lens-pad {
+  display: flex; flex-direction: column; justify-content: center; gap: 0.25rem; min-height: 4.5rem; padding: 0.6rem 0.8rem;
+  border: 2px solid var(--border); border-radius: 0.5rem; background: var(--bg); cursor: crosshair;
+}
+.lens {
+  position: fixed; width: 12rem; height: 12rem; border-radius: 50%; overflow: hidden; z-index: 400; pointer-events: none;
+  border: 4px solid var(--focus); box-shadow: 0 0 0 3px var(--bg), 0 0.5rem 1.5rem rgba(0,0,0,0.35); background: #ffffff;
+}
+.scan-table td, .scan-table th { font-size: 0.92rem; }
+
+/* Stage (sample UI viewer) */
+.stage-cols { display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 70rem) { .stage.view-both .stage-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.frame-col h4 { margin: 0 0 0.25rem; }
+.doc-info { font-size: 0.88rem; color: var(--muted); margin: 0 0 0.4rem; display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; }
+.frame-box { width: 100%; overflow: auto; border: 2px solid var(--border); border-radius: 0.4rem; background: #ffffff; }
+.frame-sizer { position: relative; }
+.frame-sizer iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; background: #ffffff; display: block; }
+
+/* =====================================================================
+   10. MODULE 3
+   ===================================================================== */
+.progress-wrap { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; background: var(--surface); border: 1px solid var(--border-subtle); border-radius: 0.5rem; padding: 0.75rem 1rem; margin: 1rem 0; }
+progress { width: 14rem; max-width: 100%; height: 1.25rem; accent-color: var(--accent); }
+.issue-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
+.issue { background: var(--surface); border: 1px solid var(--border-subtle); border-radius: 0.5rem; padding: 0.75rem 1rem; }
+.issue h4 { margin: 0 0 0.25rem; font-size: 1.05rem; }
+.issue .sc-line { margin: 0 0 0.25rem; font-size: 0.95rem; }
+.issue-checks { display: flex; flex-wrap: wrap; gap: 0 1rem; }
+.issue summary { min-height: 2.75rem; display: flex; align-items: center; cursor: pointer; font-weight: 600; color: var(--accent); }
+.issue summary::-webkit-details-marker { margin-right: 0.4rem; }
+.issue dl { margin: 0.25rem 0 0.75rem; }
+.issue dt { font-weight: 700; margin-top: 0.4rem; }
+.issue dd { margin: 0 0 0 0; }
+.code-pair { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); }
+.code-pair figure { margin: 0; }
+.code-pair figcaption { font-weight: 700; margin-bottom: 0.25rem; }
+.issue.is-fixed { border-left: 0.4rem solid var(--pass); }
+.issue.is-found:not(.is-fixed) { border-left: 0.4rem solid var(--warn); }
+.state-tag { font-size: 0.85rem; }
+
+/* =====================================================================
+   11. MODULE 4
+   ===================================================================== */
+.check-item { background: var(--surface); }
+.check-item legend { font-weight: 700; }
+.check-item .hint { margin-bottom: 0.4rem; }
+.check-item textarea { min-height: 2.75rem; }
+.principle-section { margin-bottom: 1.5rem; }
+.method-guide details { border: 1px solid var(--border-subtle); border-radius: 0.5rem; padding: 0 1rem; margin-bottom: 0.6rem; background: var(--surface); }
+.method-guide summary { min-height: 2.75rem; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
+.method-guide details[open] { padding-bottom: 0.75rem; }
+.report { border: 2px solid var(--border); border-radius: 0.6rem; padding: 1rem 1.25rem; background: var(--bg); margin-top: 1rem; }
+.report h3:focus-visible { outline-offset: 4px; }
+.stat-row { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 0.5rem 0 1rem; }
+.stat { border: 1px solid var(--border); border-radius: 0.4rem; padding: 0.5rem 0.8rem; min-width: 8rem; }
+.stat strong { display: block; font-size: 1.4rem; }
+
+/* =====================================================================
+   12. MOTION, FORCED COLORS AND PRINT
+   ===================================================================== */
+/* WHY: users who ask the OS for reduced motion get no transitions (SC 2.3.3 is AAA, but it is kind). */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
+/* WHY: in Windows High Contrast / forced colors, backgrounds are replaced, so make sure states keep a visible border. */
+@media (forced-colors: active) {
+  .badge, .tablist [role="tab"][aria-selected="true"], .btn { border: 2px solid CanvasText; }
+  .inspector-badge { forced-color-adjust: none; background: Canvas; color: CanvasText; border: 1px solid CanvasText; }
+  :focus-visible { outline: 3px solid Highlight; }
+}
+@media print {
+  body { background: #ffffff; color: #000000; }
+  .skip-link, .module-nav, .site-header .theme-control, .lens, .inspector-layer, .no-print { display: none !important; }
+  a { color: #000000; }
+  .card, .issue, .report, .stat { border-color: #000000; background: #ffffff; }
+  /* "Print report" prints only the generated report */
+  body.print-report .site-header, body.print-report .site-footer { display: none !important; }
+  body.print-report [role="tabpanel"] > :not(.report-host) { display: none !important; }
+  body.print-report .report-host > :not(#report) { display: none !important; }
+  body.print-report .report { border: 0; padding: 0; }
+  .badge { border: 1px solid #000000; color: #000000; background: #ffffff; }
+}
+</style>
+</head>
+<body>
+<!-- WHY first in the DOM: the skip link must be the first Tab stop (SC 2.4.1 Bypass Blocks). -->
+<a class="skip-link" href="#main">Skip to main content</a>
+
+<!-- Color-vision simulation filters (Module 2). aria-hidden: purely presentational.
+     WHY these matrices: Machado, Oliveira & Fernandes (2009), severity 1.0. They are defined for
+     LINEAR RGB, which is SVG's default color-interpolation-filters value, so no conversion is needed.
+     Achromatopsia uses the Rec. 709 luminance weights (the same weights WCAG uses). -->
+<svg aria-hidden="true" focusable="false" width="0" height="0" style="position:absolute;overflow:hidden">
+  <defs>
+    <filter id="sim-protanopia"><feColorMatrix type="matrix" values="0.152286 1.052583 -0.204868 0 0  0.114503 0.786281 0.099216 0 0  -0.003882 -0.048116 1.051998 0 0  0 0 0 1 0"/></filter>
+    <filter id="sim-deuteranopia"><feColorMatrix type="matrix" values="0.367322 0.860646 -0.227968 0 0  0.280085 0.672501 0.047413 0 0  -0.011820 0.042940 0.968881 0 0  0 0 0 1 0"/></filter>
+    <filter id="sim-tritanopia"><feColorMatrix type="matrix" values="1.255528 -0.076749 -0.178779 0 0  -0.078411 0.930809 0.147602 0 0  0.004733 0.691367 0.303900 0 0  0 0 0 1 0"/></filter>
+    <filter id="sim-achromatopsia"><feColorMatrix type="matrix" values="0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0 0 0 1 0"/></filter>
+  </defs>
+</svg>
+
+<header class="site-header">
+  <div class="wrap header-inner">
+    <div>
+      <!-- WHY exactly one h1: it names the whole application; modules start at h2. -->
+      <h1>A11y Lab</h1>
+      <p class="tagline">Hands-on accessibility practice: keyboard and screen reader patterns, contrast and magnification testing, WCAG 2.1 AA remediation and auditing.</p>
+    </div>
+    <!-- WHY a native <select>: it is keyboard and screen reader accessible for free, with a visible label. -->
+    <div class="theme-control">
+      <label for="theme-select">Color theme</label>
+      <select id="theme-select">
+        <option value="system" selected>Match system setting</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+        <option value="hc">High contrast (yellow on black)</option>
+      </select>
+    </div>
+  </div>
+</header>
+
+<!-- WHY the tablist sits in a labeled <nav>: it is the primary way to move between the app's sections. -->
+<nav class="module-nav" aria-label="Modules">
+  <div class="wrap">
+    <div class="tablist main-tablist" role="tablist" aria-label="A11y Lab modules" id="main-tabs">
+      <button type="button" role="tab" id="tab-m1" aria-controls="m1" aria-selected="true" tabindex="0">Keyboard &amp; Screen Reader Lab</button>
+      <button type="button" role="tab" id="tab-m2" aria-controls="m2" aria-selected="false" tabindex="-1">Contrast &amp; Magnification</button>
+      <button type="button" role="tab" id="tab-m3" aria-controls="m3" aria-selected="false" tabindex="-1">Remediation Workshop</button>
+      <button type="button" role="tab" id="tab-m4" aria-controls="m4" aria-selected="false" tabindex="-1">Audit Report &amp; Checklist</button>
+    </div>
+  </div>
+</nav>
+
+<!-- WHY tabindex="-1" on main: the skip link moves focus here reliably in every browser. -->
+<main id="main" tabindex="-1">
+<div class="wrap">
+
+<!-- ================================================================
+     MODULE 1 — Keyboard & Screen Reader Lab
+     ================================================================ -->
+<section role="tabpanel" id="m1" aria-labelledby="tab-m1" tabindex="0">
+  <h2>Keyboard &amp; Screen Reader Lab</h2>
+  <p>Each component follows the <a href="https://www.w3.org/WAI/ARIA/apg/">ARIA Authoring Practices Guide</a> (APG). Operate every one with the keyboard only, then again with a screen reader. Watch the <strong>Keyboard event log</strong> to see your focus order.</p>
+  <div class="toolbar">
+    <!-- WHY aria-pressed: a toggle button that keeps a constant label and exposes on/off state. -->
+    <button type="button" class="btn btn-secondary" id="inspector-toggle" aria-pressed="false" aria-describedby="inspector-desc">ARIA Inspector</button>
+    <p id="inspector-desc" class="hint">Overlays each component with its role, accessible name and states. The overlay is visual only; screen readers already get this information from the elements themselves.</p>
+  </div>
+
+  <div class="m1-layout">
+    <div class="gallery" id="m1-gallery">
+
+      <!-- Skip link -->
+      <section class="card" aria-labelledby="c-skip">
+        <h3 id="c-skip">Skip link</h3>
+        <div class="demo">
+          <p>This page's first focusable element is a “Skip to main content” link. It is off screen until it receives focus.</p>
+          <p><strong>Try it:</strong> reload the page and press <kbd>Tab</kbd> once, or press <kbd>Shift</kbd>+<kbd>Tab</kbd> until you reach the top, then press <kbd>Enter</kbd>.</p>
+        </div>
+        <div class="explain">
+          <div><h4>Why</h4><p>Keyboard and screen reader users should not have to tab through the header and navigation on every page (SC 2.4.1 Bypass Blocks, Level A).</p></div>
+          <div><h4>What to test</h4><ul><li>The link is the first Tab stop.</li><li>It becomes visible when focused.</li><li>Activating it moves focus to <code>&lt;main&gt;</code>, and the next Tab goes into the content.</li></ul></div>
+          <div><h4>Markup used</h4><ul><li>Native <code>&lt;a href="#main"&gt;</code>: no ARIA needed.</li><li><code>&lt;main id="main" tabindex="-1"&gt;</code> so it can receive focus.</li><li>CSS moves it off screen, never <code>display:none</code>.</li></ul></div>
+        </div>
+      </section>
+
+      <!-- Tabs -->
+      <section class="card" aria-labelledby="c-tabs">
+        <h3 id="c-tabs">Tabs</h3>
+        <div class="demo demo-tabs">
+          <div class="tablist" role="tablist" aria-label="Trail information">
+            <button type="button" role="tab" id="dt-1" aria-controls="dp-1" aria-selected="true" tabindex="0">Overview</button>
+            <button type="button" role="tab" id="dt-2" aria-controls="dp-2" aria-selected="false" tabindex="-1">Directions</button>
+            <button type="button" role="tab" id="dt-3" aria-controls="dp-3" aria-selected="false" tabindex="-1">Safety</button>
+          </div>
+          <div role="tabpanel" id="dp-1" aria-labelledby="dt-1" tabindex="0"><p>Cedar Loop is a 5 km family trail with 120 m of elevation gain.</p></div>
+          <div role="tabpanel" id="dp-2" aria-labelledby="dt-2" tabindex="0" hidden><p>Park at the north lot and follow the blue blazes clockwise.</p></div>
+          <div role="tabpanel" id="dp-3" aria-labelledby="dt-3" tabindex="0" hidden><p>Carry water and tell someone your route. There is no mobile signal past the bridge.</p></div>
+        </div>
+        <div class="explain">
+          <div><h4>Why</h4><p>Tabs are one composite widget: one Tab stop for the whole tab list (a “roving tabindex”), then arrow keys move between tabs. This keeps the Tab sequence short (SC 2.1.1, 2.4.3).</p></div>
+          <div><h4>What to test</h4><ul><li><kbd>Tab</kbd> lands on the selected tab only.</li><li><kbd>←</kbd>/<kbd>→</kbd> move and select; they wrap at the ends.</li><li><kbd>Home</kbd>/<kbd>End</kbd> jump to the first and last tab.</li><li>The next <kbd>Tab</kbd> goes into the panel.</li><li>A screen reader says “tab, selected, 1 of 3”.</li></ul></div>
+          <div><h4>ARIA used</h4><ul><li><code>role="tablist"</code> with <code>aria-label</code></li><li><code>role="tab"</code>, <code>aria-selected</code>, <code>aria-controls</code></li><li><code>role="tabpanel"</code>, <code>aria-labelledby</code>, <code>tabindex="0"</code></li><li><code>tabindex="-1"</code> on unselected tabs (roving tabindex)</li></ul></div>
+        </div>
+      </section>
+
+      <!-- Accordion -->
+      <section class="card" aria-labelledby="c-acc">
+        <h3 id="c-acc">Accordion</h3>
+        <div class="demo accordion">
+          <!-- WHY a <button> inside a heading: the heading keeps the document outline; the button gives
+               Enter/Space activation, focusability and the button role for free. -->
+          <h4><button type="button" class="accordion-trigger" aria-expanded="false" aria-controls="acc-p1" id="acc-b1">What should I pack? <span class="chev" aria-hidden="true">▾</span></button></h4>
+          <div id="acc-p1" role="region" aria-labelledby="acc-b1" class="accordion-panel" hidden><p>Water, a map, a headlamp, a warm layer and a first-aid kit.</p></div>
+          <h4><button type="button" class="accordion-trigger" aria-expanded="false" aria-controls="acc-p2" id="acc-b2">Are dogs allowed? <span class="chev" aria-hidden="true">▾</span></button></h4>
+          <div id="acc-p2" role="region" aria-labelledby="acc-b2" class="accordion-panel" hidden><p>Yes, on a leash no longer than 2 m.</p></div>
+          <h4><button type="button" class="accordion-trigger" aria-expanded="false" aria-controls="acc-p3" id="acc-b3">Is the trail open in winter? <span class="chev" aria-hidden="true">▾</span></button></h4>
+          <div id="acc-p3" role="region" aria-labelledby="acc-b3" class="accordion-panel" hidden><p>The lower loop is cleared; the ridge section closes after the first snowfall.</p></div>
+        </div>
+        <div class="explain">
+          <div><h4>Why</h4><p>Users need to know a control expands content and whether it is open now (SC 4.1.2 Name, Role, Value).</p></div>
+          <div><h4>What to test</h4><ul><li><kbd>Enter</kbd> and <kbd>Space</kbd> toggle a section.</li><li>The screen reader says “collapsed” or “expanded”.</li><li>The chevron is not read (it is decorative).</li><li>Headings navigation (<kbd>H</kbd> in NVDA) finds each trigger.</li></ul></div>
+          <div><h4>ARIA used</h4><ul><li><code>aria-expanded</code> on the button</li><li><code>aria-controls</code> pointing to the panel</li><li>Optional <code>role="region"</code> + <code>aria-labelledby</code> on panels (fine for six panels or fewer)</li><li><code>aria-hidden="true"</code> on the icon</li></ul></div>
+        </div>
+      </section>
+
+      <!-- Modal dialog -->
+      <section class="card" aria-labelledby="c-dlg">
+        <h3 id="c-dlg">Modal dialog</h3>
+        <div class="demo">
+          <p>Current trail name: <strong id="trail-name">Cedar Loop</strong></p>
+          <button type="button" class="btn" id="dlg-open">Rename trail…</button>
+        </div>
+        <div class="explain">
+          <div><h4>Why</h4><p>A modal must keep keyboard and screen reader users inside it while it is open, and return them to where they were afterwards (SC 2.4.3 Focus Order, 2.1.2 No Keyboard Trap: Esc and Cancel always get you out).</p></div>
+          <div><h4>What to test</h4><ul><li>Focus moves into the dialog on open.</li><li><kbd>Tab</kbd>/<kbd>Shift</kbd>+<kbd>Tab</kbd> cycle inside it only.</li><li><kbd>Esc</kbd> closes it.</li><li>Focus returns to “Rename trail…”.</li><li>The screen reader announces the dialog title and description; background content is unreachable.</li></ul></div>
+          <div><h4>ARIA used</h4><ul><li><code>role="dialog"</code>, <code>aria-modal="true"</code></li><li><code>aria-labelledby</code> (title), <code>aria-describedby</code> (intro)</li><li>The <code>inert</code> attribute on the rest of the page, so the background is really unreachable and not just hidden from screen readers</li></ul></div>
+        </div>
+      </section>
+
+      <!-- Menu button -->
+      <section class="card" aria-labelledby="c-menu">
+        <h3 id="c-menu">Dropdown menu (menu button)</h3>
+        <div class="demo">
+          <div class="menu-wrap">
+            <button type="button" class="btn btn-secondary" id="menu-btn" aria-haspopup="true" aria-expanded="false" aria-controls="menu-list">Trail actions <span aria-hidden="true">▾</span></button>
+            <ul role="menu" id="menu-list" aria-labelledby="menu-btn" hidden>
+              <li role="menuitem" tabindex="-1">Share link</li>
+              <li role="menuitem" tabindex="-1">Download map</li>
+              <li role="menuitem" tabindex="-1">Add to favourites</li>
+              <li role="menuitem" tabindex="-1">Report a problem</li>
+            </ul>
+          </div>
+          <p class="hint" style="margin-top:0.6rem">Last action: <span id="menu-last">none</span></p>
+        </div>
+        <div class="explain">
+          <div><h4>Why</h4><p>An ARIA menu is an application-style widget. It must behave like a desktop menu, because screen readers switch to focus mode when they meet one. Use it for actions, <em>not</em> for site navigation (use a list of links for that).</p></div>
+          <div><h4>What to test</h4><ul><li><kbd>Enter</kbd>, <kbd>Space</kbd> or <kbd>↓</kbd> opens the menu and focuses the first item; <kbd>↑</kbd> focuses the last.</li><li><kbd>↑</kbd>/<kbd>↓</kbd> wrap; <kbd>Home</kbd>/<kbd>End</kbd> jump.</li><li>Typing a letter moves to the next item starting with it.</li><li><kbd>Esc</kbd> closes and returns focus to the button; <kbd>Tab</kbd> closes the menu.</li></ul></div>
+          <div><h4>ARIA used</h4><ul><li><code>aria-haspopup="true"</code> (= menu), <code>aria-expanded</code>, <code>aria-controls</code></li><li><code>role="menu"</code> + <code>aria-labelledby</code></li><li><code>role="menuitem"</code> with <code>tabindex="-1"</code>; focus is moved with JavaScript</li></ul></div>
+        </div>
+      </section>
+
+      <!-- Form with validation -->
+      <section class="card" aria-labelledby="c-form">
+        <h3 id="c-form">Form with validation</h3>
+        <div class="demo">
+          <!-- WHY tabindex="-1" on the summary: we move focus to it on a failed submit, so screen reader
+               users hear the number of problems immediately. Links inside jump to each field. -->
+          <div class="error-summary" id="err-summary" tabindex="-1" aria-labelledby="err-summary-title" hidden>
+            <h4 id="err-summary-title">There is a problem</h4>
+            <ul id="err-summary-list"></ul>
+          </div>
+          <!-- WHY novalidate: we replace the browser's bubbles (inconsistent with screen readers and
+               zoom) with persistent inline messages + an error summary. -->
+          <form id="demo-form" novalidate>
+            <p class="hint" id="form-req-hint">All fields marked (required) must be completed.</p>
+            <div class="form-grid">
+              <div class="field">
+                <label for="f-name">Full name <span class="req">(required)</span></label>
+                <!-- WHY autocomplete: SC 1.3.5 Identify Input Purpose (AA). -->
+                <input type="text" id="f-name" name="name" autocomplete="name" aria-required="true" aria-describedby="form-req-hint">
+                <p class="field-error" id="f-name-err" hidden></p>
+              </div>
+              <div class="field">
+                <label for="f-email">Email <span class="req">(required)</span></label>
+                <input type="email" id="f-email" name="email" autocomplete="email" aria-required="true" aria-describedby="f-email-hint">
+                <p class="hint" id="f-email-hint">For example, name@example.com</p>
+                <p class="field-error" id="f-email-err" hidden></p>
+              </div>
+              <div class="field">
+                <label for="f-trail">Preferred trail <span class="req">(required)</span></label>
+                <select id="f-trail" name="trail" aria-required="true">
+                  <option value="">Choose a trail</option>
+                  <option>Cedar Loop</option>
+                  <option>Falcon Ridge</option>
+                  <option>Mill Creek</option>
+                </select>
+                <p class="field-error" id="f-trail-err" hidden></p>
+              </div>
+            </div>
+            <div class="field">
+              <label class="choice" for="f-terms"><input type="checkbox" id="f-terms" name="terms" aria-required="true"> I agree to the trail rules <span class="req">(required)</span></label>
+              <p class="field-error" id="f-terms-err" hidden></p>
+            </div>
+            <button type="submit" class="btn">Register</button>
+          </form>
+          <!-- WHY role="status": success is announced without moving focus (SC 4.1.3). The region
+               exists in the DOM from page load; regions inserted later are often not announced. -->
+          <p role="status" id="form-status" class="hint"></p>
+        </div>
+        <div class="explain">
+          <div><h4>Why</h4><p>Errors must be identified and described in text (SC 3.3.1), fields need labels (SC 3.3.2), and the error text must be programmatically tied to its field (SC 1.3.1).</p></div>
+          <div><h4>What to test</h4><ul><li>Submit the empty form: focus moves to the error summary.</li><li>Each summary link moves focus to its field.</li><li>The screen reader reads the label, “required”, “invalid entry” and the error message.</li><li>Errors show an icon and text, not only a red border.</li><li>A valid submit announces a success status.</li></ul></div>
+          <div><h4>ARIA used</h4><ul><li><code>&lt;label for&gt;</code> (native, preferred over ARIA)</li><li><code>aria-required="true"</code></li><li><code>aria-invalid="true"</code> only after validation fails</li><li><code>aria-describedby</code> → hint + error text</li><li><code>role="status"</code> for success</li></ul></div>
+        </div>
+      </section>
+
+      <!-- Toast -->
+      <section class="card" aria-labelledby="c-toast">
+        <h3 id="c-toast">Toast / status message</h3>
+        <div class="demo">
+          <div class="btn-row">
+            <button type="button" class="btn" id="toast-btn">Save draft</button>
+            <button type="button" class="btn btn-secondary" id="toast-clear">Clear message</button>
+          </div>
+          <!-- WHY both role="status" and aria-live="polite": role=status implies polite, but the explicit
+               attribute helps older browser/AT combinations. WHY the message does not auto-hide:
+               disappearing messages can be missed by slow readers and magnifier users (see SC 2.2.1). -->
+          <div class="toast-region" id="toast-region" role="status" aria-live="polite" aria-atomic="true"></div>
+        </div>
+        <div class="explain">
+          <div><h4>Why</h4><p>Status messages that don't take focus must still reach screen reader users (SC 4.1.3 Status Messages, AA).</p></div>
+          <div><h4>What to test</h4><ul><li>Press “Save draft”: the screen reader announces it without focus moving.</li><li>Press it again: the new time is announced.</li><li>Nothing interrupts what is currently being read (polite).</li></ul></div>
+          <div><h4>ARIA used</h4><ul><li><code>role="status"</code> (implicit <code>aria-live="polite"</code>, <code>aria-atomic="true"</code>)</li><li>The live region is present and empty at page load; only its content changes.</li></ul></div>
+        </div>
+      </section>
+
+      <!-- Data table -->
+      <section class="card" aria-labelledby="c-table">
+        <h3 id="c-table">Sortable data table</h3>
+        <div class="demo">
+          <div class="table-scroll">
+            <table id="sort-table">
+              <caption>Local trails. Column headers are buttons that sort the table.</caption>
+              <thead>
+                <tr>
+                  <th scope="col" data-key="name" data-type="text"><button type="button" class="sort-btn">Trail <span class="sort-icon" aria-hidden="true">↕</span></button></th>
+                  <th scope="col" data-key="dist" data-type="num" aria-sort="ascending"><button type="button" class="sort-btn">Distance (km) <span class="sort-icon" aria-hidden="true">▲</span></button></th>
+                  <th scope="col" data-key="elev" data-type="num"><button type="button" class="sort-btn">Elevation gain (m) <span class="sort-icon" aria-hidden="true">↕</span></button></th>
+                  <th scope="col" data-key="diff" data-type="rank"><button type="button" class="sort-btn">Difficulty <span class="sort-icon" aria-hidden="true">↕</span></button></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">Cedar Loop</th><td>5</td><td>120</td><td>Easy</td></tr>
+                <tr><th scope="row">Mill Creek</th><td>8</td><td>310</td><td>Moderate</td></tr>
+                <tr><th scope="row">Falcon Ridge</th><td>12</td><td>640</td><td>Hard</td></tr>
+                <tr><th scope="row">Otter Bay</th><td>15</td><td>210</td><td>Moderate</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p role="status" class="hint" id="sort-status"></p>
+        </div>
+        <div class="explain">
+          <div><h4>Why</h4><p>Header cells let screen readers announce “Distance, 12” as users move across rows (SC 1.3.1). Sort state must be programmatic, not only an arrow icon.</p></div>
+          <div><h4>What to test</h4><ul><li>Table navigation (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+arrows in NVDA/JAWS) announces the headers.</li><li>Sort buttons work with <kbd>Enter</kbd>/<kbd>Space</kbd>.</li><li>The sorted column says “sorted ascending” or “sorted descending”.</li></ul></div>
+          <div><h4>Markup &amp; ARIA</h4><ul><li><code>&lt;caption&gt;</code> names the table</li><li><code>&lt;th scope="col"&gt;</code> and <code>scope="row"</code></li><li><code>aria-sort</code> on <em>only</em> the sorted header</li><li>A <code>&lt;button&gt;</code> inside the <code>&lt;th&gt;</code>, so the header keeps its header role</li></ul></div>
+        </div>
+      </section>
+
+      <!-- Focus indicator -->
+      <section class="card" aria-labelledby="c-focus">
+        <h3 id="c-focus">Visible focus indicator</h3>
+        <div class="demo">
+          <div class="focus-demo">
+            <div class="swatch-light"><button type="button" class="btn">On white</button></div>
+            <div class="swatch-dark"><button type="button" class="btn">On dark</button></div>
+            <div class="swatch-accent"><button type="button" class="btn btn-secondary">On accent</button></div>
+          </div>
+        </div>
+        <div class="explain">
+          <div><h4>Why</h4><p>Sighted keyboard users must see where focus is (SC 2.4.7 Focus Visible, AA). Removing outlines with <code>outline: none</code> and no replacement is one of the most common failures.</p></div>
+          <div><h4>What to test</h4><ul><li>Tab through the three buttons: the ring is visible on every background.</li><li>Switch to the dark and high contrast themes and repeat.</li><li>Check in Windows forced-colors mode if you can.</li></ul></div>
+          <div><h4>CSS used</h4><ul><li><code>:focus-visible { outline: 3px solid; outline-offset: 2px; box-shadow: 0 0 0 2px var(--bg) }</code></li><li>A two-tone ring works on light and dark surfaces.</li></ul></div>
+        </div>
+      </section>
+
+      <div class="inspector-layer" id="inspector-layer" aria-hidden="true" hidden></div>
+    </div>
+
+    <!-- Keyboard event log. WHY a <section> and not <aside>: a complementary landmark nested inside
+         <main> is flagged by audits; a labeled section still shows up as a region. -->
+    <section class="keylog" aria-labelledby="keylog-title">
+      <h3 id="keylog-title">Keyboard event log</h3>
+      <p class="hint">Shows keys you press and each element that receives focus, anywhere in the app. Characters typed into text fields are not recorded.</p>
+      <div class="focus-now"><strong>Focused now:</strong> <span id="kl-current">nothing yet</span></div>
+      <div class="btn-row">
+        <button type="button" class="btn btn-secondary" id="kl-pause" aria-pressed="false">Pause logging</button>
+        <button type="button" class="btn btn-secondary" id="kl-clear">Clear log</button>
+      </div>
+      <!-- WHY NOT a live region: it updates on every key press, which would drown out the screen reader.
+           WHY tabindex="0" + role="region": a scrollable area must be reachable by keyboard so it can scroll. -->
+      <div class="keylog-scroll" tabindex="0" role="region" aria-label="Event log entries, newest first">
+        <ol id="kl-list"></ol>
+      </div>
+    </section>
+  </div>
+</section>
+
+<!-- ================================================================
+     MODULE 2 — Contrast & Magnification Tester
+     ================================================================ -->
+<section role="tabpanel" id="m2" aria-labelledby="tab-m2" tabindex="0" hidden>
+  <h2>Contrast &amp; Magnification Tester</h2>
+  <div class="callout warn">
+    <p><strong>This is a simulation.</strong> These tools approximate what real users experience. Always test with real tools as well: your OS magnifier (Windows Magnifier, macOS Zoom), browser zoom (<kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>+</kbd>), and screen readers (NVDA, JAWS, VoiceOver, TalkBack).</p>
+  </div>
+
+  <!-- Contrast checker -->
+  <section class="card" aria-labelledby="cc-title">
+    <h3 id="cc-title">Contrast checker</h3>
+    <div class="cc-grid">
+      <div>
+        <fieldset>
+          <legend>Text (foreground) color</legend>
+          <div class="color-pair">
+            <div class="field"><label for="cc-fg-picker">Text color picker</label><input type="color" id="cc-fg-picker" value="#767676"></div>
+            <div class="field"><label for="cc-fg-hex">Text color hex code</label><input type="text" id="cc-fg-hex" value="#767676" spellcheck="false" autocomplete="off" size="9" aria-describedby="cc-hex-hint cc-fg-err"></div>
+          </div>
+          <p class="field-error" id="cc-fg-err" hidden></p>
+        </fieldset>
+        <fieldset>
+          <legend>Background color</legend>
+          <div class="color-pair">
+            <div class="field"><label for="cc-bg-picker">Background color picker</label><input type="color" id="cc-bg-picker" value="#ffffff"></div>
+            <div class="field"><label for="cc-bg-hex">Background color hex code</label><input type="text" id="cc-bg-hex" value="#ffffff" spellcheck="false" autocomplete="off" size="9" aria-describedby="cc-hex-hint cc-bg-err"></div>
+          </div>
+          <p class="field-error" id="cc-bg-err" hidden></p>
+        </fieldset>
+        <p class="hint" id="cc-hex-hint">Hex format: #RGB or #RRGGBB, for example #0a58ad.</p>
+        <div class="btn-row"><button type="button" class="btn btn-secondary" id="cc-swap">Swap colors</button></div>
+      </div>
+      <div>
+        <p class="ratio-display">Contrast ratio: <output id="cc-ratio" for="cc-fg-hex cc-bg-hex">–</output></p>
+        <table class="scan-table" id="cc-results">
+          <caption>WCAG results for this color pair</caption>
+          <thead><tr><th scope="col">Criterion</th><th scope="col">Needs</th><th scope="col">Result</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <p class="hint" style="margin-top:0.5rem">Ratios are shown truncated (not rounded up), so 4.499:1 displays as 4.49:1 and fails, as it should.</p>
+      </div>
+    </div>
+
+    <h4>Live preview</h4>
+    <div class="preview" id="cc-preview">
+      <p class="p-normal">Normal text (16px regular): The quick brown fox jumps over the lazy dog.</p>
+      <p class="p-large">Large text (24px regular)</p>
+      <p class="p-large-bold">Large bold text (18.66px / 14pt bold)</p>
+      <span class="p-ui"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M6 10l3 3 5-6" fill="none" stroke="currentColor" stroke-width="2.5"/></svg> UI component: border and icon</span>
+    </div>
+    <p class="hint" style="margin-top:0.5rem"><strong>Large text</strong> (WCAG 2.x) means at least 18pt (24 CSS px) regular, or at least 14pt (about 18.66 CSS px) bold. Everything smaller is “normal” text.</p>
+
+    <fieldset style="margin-top:1rem">
+      <legend>Suggest nearest passing color</legend>
+      <p class="hint">Keeps the hue and saturation and changes only the lightness, in small steps, until the target ratio is met.</p>
+      <div class="controls-grid">
+        <div class="field">
+          <label for="sg-target">Target</label>
+          <select id="sg-target">
+            <option value="4.5">4.5:1 – AA normal text</option>
+            <option value="3">3:1 – AA large text / UI components</option>
+            <option value="7">7:1 – AAA normal text</option>
+          </select>
+        </div>
+        <fieldset style="margin:0">
+          <legend>Color to adjust</legend>
+          <div class="choices-inline">
+            <label class="choice"><input type="radio" name="sg-adjust" value="fg" checked> Text color</label>
+            <label class="choice"><input type="radio" name="sg-adjust" value="bg"> Background</label>
+          </div>
+        </fieldset>
+      </div>
+      <div class="btn-row"><button type="button" class="btn" id="sg-run">Suggest color</button></div>
+      <div id="sg-out" class="suggest-out" role="status"></div>
+    </fieldset>
+  </section>
+
+  <!-- Page scanner -->
+  <section class="card" aria-labelledby="scan-title" style="margin-top:1.25rem">
+    <h3 id="scan-title">Page scanner</h3>
+    <p>Scans every text element of the Before and After sample pages (from the Remediation Workshop), reads the computed text and background colors, and lists each element that fails SC 1.4.3. It also checks form-field borders against SC 1.4.11.</p>
+    <div class="btn-row"><button type="button" class="btn" id="scan-run">Scan Before and After pages</button></div>
+    <div id="scan-summary" role="status" class="status-box">No scan run yet.</div>
+    <div class="table-scroll" id="scan-wrap" hidden>
+      <table class="scan-table" id="scan-table">
+        <caption>Failing elements</caption>
+        <thead><tr><th scope="col">Page</th><th scope="col">Element</th><th scope="col">Colors (text / background)</th><th scope="col">Ratio</th><th scope="col">Required</th><th scope="col">Suggested fix</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Visual tools -->
+  <section class="card" aria-labelledby="vt-title" style="margin-top:1.25rem">
+    <h3 id="vt-title">Color vision, zoom, reflow, text spacing and lens</h3>
+    <div class="controls-grid">
+      <fieldset>
+        <legend>Show sample</legend>
+        <div class="choices-inline">
+          <label class="choice"><input type="radio" name="m2-view" value="before"> Before</label>
+          <label class="choice"><input type="radio" name="m2-view" value="after"> After</label>
+          <label class="choice"><input type="radio" name="m2-view" value="both" checked> Both</label>
+        </div>
+      </fieldset>
+      <div class="field">
+        <label for="sim-select">Color-vision simulation</label>
+        <select id="sim-select" aria-describedby="sim-hint">
+          <option value="none">None (typical color vision)</option>
+          <option value="protanopia">Protanopia (no red cones)</option>
+          <option value="deuteranopia">Deuteranopia (no green cones)</option>
+          <option value="tritanopia">Tritanopia (no blue cones)</option>
+          <option value="achromatopsia">Achromatopsia (no color)</option>
+        </select>
+        <p class="hint" id="sim-hint">Check that errors, links and states are still understandable (SC 1.4.1).</p>
+      </div>
+      <div class="field">
+        <label for="zoom-range">Zoom level: <output id="zoom-out" for="zoom-range">100%</output></label>
+        <input type="range" id="zoom-range" min="100" max="400" step="25" value="100" aria-valuetext="100 percent" aria-describedby="zoom-note">
+        <p class="hint" id="zoom-note">SC 1.4.4: text must resize to 200% without loss of content or function. SC 1.4.10: at 400% of a 1280px window (= 320 CSS px), content must reflow without horizontal scrolling. Page zoom narrows the sample's viewport like browser zoom does, down to a floor of 320 CSS px.</p>
+      </div>
+      <fieldset>
+        <legend>Zoom type</legend>
+        <label class="choice"><input type="radio" name="zoom-mode" value="page" checked> Page zoom (everything scales, viewport narrows)</label>
+        <label class="choice"><input type="radio" name="zoom-mode" value="text"> Text-only zoom (only font sizes grow)</label>
+      </fieldset>
+      <div>
+        <label class="choice"><input type="checkbox" id="reflow-toggle"> Reflow test: 320 CSS px wide viewport</label>
+        <label class="choice"><input type="checkbox" id="spacing-toggle"> Text-spacing test (SC 1.4.12 values)</label>
+        <p class="hint">Text spacing applies line-height 1.5, paragraph spacing 2× the font size, letter-spacing 0.12em and word-spacing 0.16em.</p>
+      </div>
+      <div>
+        <label class="choice"><input type="checkbox" id="lens-toggle" aria-controls="lens-controls"> Lens magnifier</label>
+        <div id="lens-controls" hidden>
+          <div class="field">
+            <label for="lens-mag">Lens magnification</label>
+            <select id="lens-mag"><option value="1.5">1.5×</option><option value="2" selected>2×</option><option value="3">3×</option><option value="4">4×</option><option value="6">6×</option></select>
+          </div>
+          <div class="field">
+            <label for="lens-target">Lens follows</label>
+            <select id="lens-target"><option value="before">Before page</option><option value="after">After page</option></select>
+          </div>
+          <!-- WHY role="application": this is one of the rare legitimate uses. Screen readers in browse
+               mode would otherwise capture the arrow keys for reading, so the lens could not be moved. -->
+          <div class="lens-pad" id="lens-pad" tabindex="0" role="application" aria-label="Lens control" aria-describedby="lens-help">
+            <span id="lens-help">Focus here, then use the arrow keys to move the lens (hold Shift for bigger steps). Plus and minus change magnification. The lens also follows the mouse and keyboard focus inside the sample page.</span>
+            <span id="lens-pos" aria-hidden="true"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="btn-row"><button type="button" class="btn btn-secondary" id="tools-reset">Reset all visual tests</button></div>
+    <!-- WHY one polite status region for all test results: users hear one short summary after each
+         change, instead of a stream of separate announcements. -->
+    <div id="vt-status" class="status-box" role="status" aria-atomic="true">Results appear here after the sample pages load.</div>
+
+    <div class="stage view-both" id="stage-m2">
+      <div class="stage-cols">
+        <div class="frame-col" data-version="before">
+          <h4>Before (intentionally inaccessible)</h4>
+          <p class="doc-info"></p>
+          <div class="frame-box"><div class="frame-sizer"><iframe title="Before sample page for visual testing (intentionally inaccessible)" data-a11y-fixture="before"></iframe></div></div>
+        </div>
+        <div class="frame-col" data-version="after">
+          <h4>After (remediated)</h4>
+          <p class="doc-info"></p>
+          <div class="frame-box"><div class="frame-sizer"><iframe title="After sample page for visual testing (remediated)"></iframe></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</section>
+
+<!-- ================================================================
+     MODULE 3 — WCAG 2.1 Remediation Workshop
+     ================================================================ -->
+<section role="tabpanel" id="m3" aria-labelledby="tab-m3" tabindex="0" hidden>
+  <h2>WCAG 2.1 Remediation Workshop</h2>
+  <p>The <strong>Before</strong> page is a realistic shop page with deliberate WCAG 2.1 failures. Find each one with the keyboard, a screen reader, the zoom and contrast tools, and your browser's developer tools. Then compare it with the <strong>After</strong> page, where every issue is fixed.</p>
+  <div class="callout warn">
+    <p><strong>Keyboard trap warning:</strong> the Before page contains an intentional keyboard trap (the “Get trail news” box). If you get stuck there, press <kbd>Escape</kbd> to release focus. Each sample page loads in its own frame, so its positive <code>tabindex</code> values cannot affect the rest of this app.</p>
+  </div>
+
+  <div class="controls-grid">
+    <fieldset>
+      <legend>View</legend>
+      <div class="choices-inline">
+        <label class="choice"><input type="radio" name="m3-view" value="before" checked> Before</label>
+        <label class="choice"><input type="radio" name="m3-view" value="after"> After</label>
+        <label class="choice"><input type="radio" name="m3-view" value="both"> Side by side</label>
+      </div>
+    </fieldset>
+    <div>
+      <label class="choice"><input type="checkbox" id="markers-toggle"> Show issue markers on the Before page (spoilers!)</label>
+      <p class="hint">Numbered dashed outlines match the issue numbers in the tracker below.</p>
+    </div>
+  </div>
+
+  <div class="stage" id="stage-m3">
+    <div class="stage-cols">
+      <div class="frame-col" data-version="before">
+        <h3>Before</h3>
+        <p class="doc-info"></p>
+        <div class="frame-box"><div class="frame-sizer"><iframe title="Before sample page, Kestrel Outfitters (intentionally inaccessible)" data-a11y-fixture="before"></iframe></div></div>
+      </div>
+      <div class="frame-col" data-version="after" hidden>
+        <h3>After</h3>
+        <p class="doc-info"></p>
+        <div class="frame-box"><div class="frame-sizer"><iframe title="After sample page, Kestrel Outfitters (remediated)"></iframe></div></div>
+      </div>
+    </div>
+  </div>
+
+  <h3 style="margin-top:1.5rem" id="tracker-title">Issue tracker</h3>
+  <div class="progress-wrap">
+    <label for="issue-progress">Issues found</label>
+    <progress id="issue-progress" max="22" value="0">0 of 22</progress>
+    <!-- WHY a polite live region: progress is announced after each checkbox change, but only once, briefly. -->
+    <p id="issue-progress-text" role="status" style="margin:0">0 of 22 found, 0 fixed.</p>
+  </div>
+  <div class="btn-row no-print">
+    <button type="button" class="btn btn-secondary" id="issues-expand">Expand all details</button>
+    <button type="button" class="btn btn-secondary" id="issues-collapse">Collapse all details</button>
+  </div>
+  <ol class="issue-list" id="issue-list" aria-labelledby="tracker-title"></ol>
+</section>
+
+<!-- ================================================================
+     MODULE 4 — Audit Report & Checklist
+     ================================================================ -->
+<section role="tabpanel" id="m4" aria-labelledby="tab-m4" tabindex="0" hidden>
+  <h2>Audit Report &amp; Checklist</h2>
+  <div class="callout">
+    <p><strong>Automated tools find only part of the problem.</strong> Tools such as axe, Lighthouse and WAVE reliably detect only a portion of WCAG issues. Published estimates vary, from about a third of success criteria to just over half of real-world issues, depending on how issues are counted. Many criteria (meaningful alt text, logical focus order, useful error messages, keyboard traps, reading order) need human judgment. Manual testing is required.</p>
+  </div>
+
+  <section class="method-guide" aria-labelledby="mg-title">
+    <h3 id="mg-title">Test-method guide</h3>
+    <details>
+      <summary>Keyboard-only testing</summary>
+      <ul>
+        <li>Put the mouse aside. Use <kbd>Tab</kbd>, <kbd>Shift</kbd>+<kbd>Tab</kbd>, <kbd>Enter</kbd>, <kbd>Space</kbd>, the arrow keys and <kbd>Esc</kbd>.</li>
+        <li>Check that every interactive element is reachable and operable (2.1.1), that focus is always visible (2.4.7), and that the order makes sense (2.4.3).</li>
+        <li>Make sure you can always leave every component (2.1.2), that a skip link or landmarks exist (2.4.1), and that nothing changes context just because it got focus (3.2.1).</li>
+        <li>Open and close every dialog and menu. Focus should move in, stay inside while open, and return to the trigger.</li>
+      </ul>
+    </details>
+    <details>
+      <summary>Screen reader testing</summary>
+      <ul>
+        <li><strong>NVDA + Firefox or Chrome (Windows, free):</strong> <kbd>H</kbd> headings, <kbd>D</kbd> landmarks, <kbd>F</kbd> form fields, <kbd>T</kbd> tables, <kbd>K</kbd> links, <kbd>B</kbd> buttons; <kbd>NVDA</kbd>+<kbd>F7</kbd> elements list; <kbd>NVDA</kbd>+<kbd>Space</kbd> toggles browse/focus mode; <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+arrows move through table cells.</li>
+        <li><strong>JAWS + Chrome/Edge (Windows):</strong> similar quick keys; <kbd>Insert</kbd>+<kbd>F6</kbd> lists headings.</li>
+        <li><strong>VoiceOver + Safari (macOS):</strong> <kbd>⌘</kbd>+<kbd>F5</kbd> turns it on; VO = <kbd>Ctrl</kbd>+<kbd>Option</kbd>; <kbd>VO</kbd>+<kbd>U</kbd> opens the rotor (headings, links, landmarks, form controls); <kbd>VO</kbd>+<kbd>→</kbd> reads the next item.</li>
+        <li><strong>VoiceOver (iOS) and TalkBack (Android):</strong> swipe right/left to move, double-tap to activate; use the rotor (iOS) or reading controls (TalkBack) to jump by headings or links.</li>
+        <li>Listen for: a meaningful name, the correct role and current state of every control, image alternatives, error messages and status announcements.</li>
+      </ul>
+    </details>
+    <details>
+      <summary>Zoom and magnification</summary>
+      <ul>
+        <li>Browser zoom to 200%: nothing is cut off or overlapping and everything still works (1.4.4).</li>
+        <li>Set the window to 1280 px wide and zoom to 400% (or use a 320 px wide responsive viewport): no horizontal scrolling for normal content (1.4.10).</li>
+        <li>Apply a text-spacing bookmarklet or user stylesheet with the 1.4.12 values.</li>
+        <li>OS magnifiers: Windows Magnifier (<kbd>Win</kbd>+<kbd>+</kbd>, exit with <kbd>Win</kbd>+<kbd>Esc</kbd>), macOS Zoom (System Settings › Accessibility › Zoom). Check that focus tracking keeps the focused element in view and that tooltips or popups appear near their trigger.</li>
+      </ul>
+    </details>
+    <details>
+      <summary>Contrast tools</summary>
+      <ul>
+        <li>The contrast checker in this app (Module 2), the TPGi Colour Contrast Analyser (desktop eyedropper), the WebAIM Contrast Checker, and the contrast info in browser DevTools color pickers.</li>
+        <li>Test text (1.4.3) and non-text elements: input borders, icons, focus indicators, chart lines (1.4.11).</li>
+        <li>Test every state: hover, focus, disabled (disabled controls are exempt), error and selected states.</li>
+        <li>Text over images or gradients needs a check at the worst point.</li>
+      </ul>
+    </details>
+    <details>
+      <summary>Automated tools</summary>
+      <ul>
+        <li><strong>axe DevTools</strong> (browser extension; axe-core is also used by Lighthouse's accessibility audit).</li>
+        <li><strong>Lighthouse</strong> (built into Chrome DevTools): a quick score, but a score of 100 does <em>not</em> mean the page is accessible.</li>
+        <li><strong>WAVE</strong> (WebAIM): visual icons in the page help you find structure and alt-text problems.</li>
+        <li>Use them first to catch the easy issues, then do the manual tests above. Treat “needs review” results as manual checks, not passes.</li>
+      </ul>
+    </details>
+  </section>
+
+  <section aria-labelledby="cl-title">
+    <h3 id="cl-title">WCAG 2.1 Level A and AA checklist</h3>
+    <p class="hint">All 50 Level A and AA success criteria, grouped by principle. Choose Pass, Fail or Not applicable for each, and add notes. Unanswered items count as “not tested”.</p>
+    <div id="checklist"></div>
+  </section>
+
+  <div class="report-host">
+    <div class="btn-row no-print">
+      <button type="button" class="btn" id="report-gen">Generate report</button>
+    </div>
+    <section class="report" id="report" aria-labelledby="report-title" hidden>
+      <h3 id="report-title" tabindex="-1">Audit report</h3>
+      <div id="report-body"></div>
+      <div class="btn-row no-print">
+        <button type="button" class="btn btn-secondary" id="report-copy">Copy report as text</button>
+        <button type="button" class="btn btn-secondary" id="report-print">Print report</button>
+      </div>
+      <p role="status" id="report-status" class="hint no-print"></p>
+    </section>
+  </div>
+</section>
+
+</div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>A11y Lab is a learning tool. It runs entirely in your browser; nothing you enter is stored or sent anywhere.</p>
+    <p>References: <a href="https://www.w3.org/TR/WCAG21/">WCAG 2.1</a>, <a href="https://www.w3.org/TR/wai-aria-1.2/">WAI-ARIA 1.2</a>, <a href="https://www.w3.org/WAI/ARIA/apg/">ARIA Authoring Practices Guide</a>.</p>
+  </div>
+</footer>
+
+<!-- Modal dialog lives outside <main> so the rest of the page can be made inert as a whole. -->
+<div class="backdrop" id="dlg-backdrop" hidden>
+  <div class="dialog" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-title" aria-describedby="dlg-desc">
+    <h2 id="dlg-title">Rename trail</h2>
+    <p id="dlg-desc">Enter a new name for this trail. Press Escape or choose Cancel to close without saving.</p>
+    <div class="field">
+      <label for="dlg-name">Trail name</label>
+      <input type="text" id="dlg-name" autocomplete="off">
+    </div>
+    <div class="btn-row">
+      <button type="button" class="btn btn-secondary" id="dlg-cancel">Cancel</button>
+      <button type="button" class="btn" id="dlg-save">Save name</button>
+    </div>
+  </div>
+</div>
+
+<!-- One global polite announcer for short, transient messages (copy succeeded, magnification changed…). -->
+<div id="announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+
+<script>
+'use strict';
+/* =======================================================================
+   0. SMALL UTILITIES
+   ======================================================================= */
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
+const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* WHY clear-then-set with a delay: some screen readers ignore a live region whose new text is
+   identical to the old text, or that changes in the same tick it was emptied. */
+const announcer = $('#announcer');
+function announce(msg) {
+  announcer.textContent = '';
+  setTimeout(() => { announcer.textContent = msg; }, 60);
+}
+
+/* =======================================================================
+   1. THEME SWITCHER — a native <select>; state is kept in memory only.
+   ======================================================================= */
+$('#theme-select').addEventListener('change', (e) => {
+  document.documentElement.setAttribute('data-theme', e.target.value);
+});
+// If the OS asks for more contrast and the user is on "system", start in high contrast.
+if (window.matchMedia('(prefers-contrast: more)').matches) {
+  document.documentElement.setAttribute('data-theme', 'hc');
+  $('#theme-select').value = 'hc';
+}
+
+/* =======================================================================
+   2. TABS — WAI-ARIA APG tabs pattern with automatic activation.
+   WHY automatic activation: panels render instantly, so selection can follow focus.
+   Roving tabindex: only the selected tab has tabindex="0".
+   ======================================================================= */
+function initTabs(tablist, onChange) {
+  const tabs = $$('[role="tab"]', tablist);
+  function select(tab, setFocus) {
+    tabs.forEach(t => {
+      const selected = t === tab;
+      t.setAttribute('aria-selected', String(selected));
+      t.tabIndex = selected ? 0 : -1;
+      document.getElementById(t.getAttribute('aria-controls')).hidden = !selected;
+    });
+    if (setFocus) tab.focus();
+    if (onChange) onChange(tab);
+  }
+  tabs.forEach(t => t.addEventListener('click', () => select(t, true)));
+  tablist.addEventListener('keydown', (e) => {
+    const i = tabs.indexOf(document.activeElement);
+    if (i < 0) return;
+    let next = null;
+    switch (e.key) {
+      case 'ArrowRight': next = tabs[(i + 1) % tabs.length]; break;
+      case 'ArrowLeft': next = tabs[(i - 1 + tabs.length) % tabs.length]; break;
+      case 'Home': next = tabs[0]; break;
+      case 'End': next = tabs[tabs.length - 1]; break;
+      default: return;
+    }
+    e.preventDefault(); // stop the page from scrolling
+    select(next, true);
+  });
+}
+const moduleTitles = { m1: 'Keyboard & Screen Reader Lab', m2: 'Contrast & Magnification Tester', m3: 'WCAG 2.1 Remediation Workshop', m4: 'Audit Report & Checklist' };
+initTabs($('#main-tabs'), (tab) => {
+  const id = tab.getAttribute('aria-controls');
+  // WHY: SPA "page" changes should update the title (SC 2.4.2), like a real navigation would.
+  document.title = moduleTitles[id] + ' – A11y Lab';
+  Inspector.refresh();
+  Lens.updateVisibility();
+  Object.values(stages).forEach(st => st && Object.values(st.frames).forEach(f => layoutFrame(st, f)));
+});
+$$('.demo-tabs [role="tablist"]').forEach(tl => initTabs(tl));
+
+/* =======================================================================
+   3. ACCORDION — native buttons, so Enter/Space work without extra code.
+   ======================================================================= */
+$$('.accordion-trigger').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const open = btn.getAttribute('aria-expanded') === 'true';
+    btn.setAttribute('aria-expanded', String(!open));
+    document.getElementById(btn.getAttribute('aria-controls')).hidden = open;
+  });
+});
+
+/* =======================================================================
+   4. MODAL DIALOG — focus in, trap, Esc, focus return, inert background.
+   ======================================================================= */
+const Dialog = (() => {
+  const backdrop = $('#dlg-backdrop'), dlg = $('#dlg'), input = $('#dlg-name');
+  const background = [$('header.site-header'), $('nav.module-nav'), $('#main'), $('footer.site-footer'), $('.skip-link')];
+  let opener = null;
+  const focusables = () => $$('a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])', dlg);
+  function open(trigger) {
+    opener = trigger;
+    input.value = $('#trail-name').textContent;
+    backdrop.hidden = false;
+    // WHY inert: aria-modal alone is not supported everywhere; inert makes the background
+    // unfocusable, unclickable and hidden from assistive technology.
+    background.forEach(el => el.inert = true);
+    input.focus();
+    input.select();
+  }
+  function close() {
+    backdrop.hidden = true;
+    background.forEach(el => el.inert = false);
+    if (opener) opener.focus(); // WHY: return focus to the trigger so users don't lose their place
+  }
+  dlg.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+    if (e.key === 'Tab') {
+      const f = focusables(); const first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+    if (e.key === 'Enter' && e.target === input) { e.preventDefault(); save(); }
+  });
+  function save() {
+    const v = input.value.trim();
+    if (!v) { input.setAttribute('aria-invalid', 'true'); announce('Trail name cannot be empty.'); input.focus(); return; }
+    input.removeAttribute('aria-invalid');
+    $('#trail-name').textContent = v;
+    close();
+    Toast.show('Trail renamed to ' + v + '.');
+  }
+  $('#dlg-cancel').addEventListener('click', close);
+  $('#dlg-save').addEventListener('click', save);
+  // Clicking the dimmed backdrop closes the dialog, like Esc.
+  backdrop.addEventListener('mousedown', (e) => { if (e.target === backdrop) close(); });
+  $('#dlg-open').addEventListener('click', (e) => open(e.currentTarget));
+  return { open, close };
+})();
+
+/* =======================================================================
+   5. MENU BUTTON — APG menu button pattern.
+   ======================================================================= */
+(() => {
+  const btn = $('#menu-btn'), menu = $('#menu-list');
+  const items = $$('[role="menuitem"]', menu);
+  function openMenu(focusIndex) {
+    menu.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
+    items[focusIndex < 0 ? items.length - 1 : focusIndex].focus();
+  }
+  function closeMenu(returnFocus) {
+    menu.hidden = true;
+    btn.setAttribute('aria-expanded', 'false');
+    if (returnFocus) btn.focus();
+  }
+  function activate(item) {
+    $('#menu-last').textContent = item.textContent;
+    closeMenu(true);
+    Toast.show('Action chosen: ' + item.textContent + '.');
+  }
+  btn.addEventListener('click', () => (menu.hidden ? openMenu(0) : closeMenu(false)));
+  btn.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); openMenu(0); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); openMenu(-1); }
+    // Enter/Space fire "click" natively on a <button>; nothing extra needed.
+  });
+  menu.addEventListener('keydown', (e) => {
+    const i = items.indexOf(document.activeElement);
+    switch (e.key) {
+      case 'ArrowDown': e.preventDefault(); items[(i + 1) % items.length].focus(); break;
+      case 'ArrowUp': e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); break;
+      case 'Home': e.preventDefault(); items[0].focus(); break;
+      case 'End': e.preventDefault(); items[items.length - 1].focus(); break;
+      case 'Escape': e.preventDefault(); closeMenu(true); break;
+      case 'Tab': closeMenu(false); break; // let Tab move on naturally
+      case 'Enter': case ' ': e.preventDefault(); activate(document.activeElement); break;
+      default:
+        // Type-ahead: jump to the next item starting with the typed character.
+        if (e.key.length === 1 && /\S/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          const ch = e.key.toLowerCase();
+          for (let k = 1; k <= items.length; k++) {
+            const it = items[(i + k) % items.length];
+            if (it.textContent.trim().toLowerCase().startsWith(ch)) { it.focus(); break; }
+          }
+        }
+    }
+  });
+  items.forEach(it => it.addEventListener('click', () => activate(it)));
+  document.addEventListener('mousedown', (e) => { if (!menu.hidden && !e.target.closest('.menu-wrap')) closeMenu(false); });
+})();
+
+/* =======================================================================
+   6. TOAST / STATUS MESSAGE
+   ======================================================================= */
+const Toast = (() => {
+  const region = $('#toast-region');
+  function show(msg) {
+    // The icon is aria-hidden; the text carries the meaning.
+    region.innerHTML = '<span aria-hidden="true">✓</span> <span></span>';
+    region.lastElementChild.textContent = msg;
+  }
+  $('#toast-btn').addEventListener('click', () => show('Draft saved at ' + new Date().toLocaleTimeString() + '.'));
+  $('#toast-clear').addEventListener('click', () => { region.textContent = ''; });
+  return { show };
+})();
+
+/* =======================================================================
+   7. FORM VALIDATION
+   ======================================================================= */
+(() => {
+  const form = $('#demo-form'), summary = $('#err-summary'), list = $('#err-summary-list'), status = $('#form-status');
+  const rules = [
+    { id: 'f-name', label: 'Full name', test: el => el.value.trim().length > 0, msg: 'Enter your full name.' },
+    { id: 'f-email', label: 'Email', test: el => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(el.value.trim()), msg: el => el.value.trim() ? 'Enter an email address in the correct format, like name@example.com.' : 'Enter your email address.' },
+    { id: 'f-trail', label: 'Preferred trail', test: el => el.value !== '', msg: 'Choose a trail.' },
+    { id: 'f-terms', label: 'Trail rules', test: el => el.checked, msg: 'Agree to the trail rules to continue.' },
+  ];
+  function setError(el, errEl, text) {
+    // Keep any existing hint id in aria-describedby; add or remove the error id.
+    const ids = (el.getAttribute('aria-describedby') || '').split(/\s+/).filter(x => x && x !== errEl.id);
+    if (text) {
+      errEl.innerHTML = '<span aria-hidden="true">⚠</span><span></span>';
+      errEl.lastElementChild.textContent = 'Error: ' + text;
+      errEl.hidden = false;
+      el.setAttribute('aria-invalid', 'true');
+      ids.push(errEl.id);
+    } else {
+      errEl.hidden = true; errEl.textContent = '';
+      el.removeAttribute('aria-invalid');
+    }
+    if (ids.length) el.setAttribute('aria-describedby', ids.join(' ')); else el.removeAttribute('aria-describedby');
+  }
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    status.textContent = '';
+    list.innerHTML = '';
+    const errors = [];
+    rules.forEach(r => {
+      const el = document.getElementById(r.id), errEl = document.getElementById(r.id + '-err');
+      const ok = r.test(el);
+      const msg = ok ? '' : (typeof r.msg === 'function' ? r.msg(el) : r.msg);
+      setError(el, errEl, msg);
+      if (!ok) errors.push({ id: r.id, label: r.label, msg });
+    });
+    if (errors.length) {
+      $('#err-summary-title').textContent = errors.length === 1 ? 'There is 1 problem with your registration' : 'There are ' + errors.length + ' problems with your registration';
+      errors.forEach(er => {
+        const li = document.createElement('li'), a = document.createElement('a');
+        a.href = '#' + er.id; a.textContent = er.label + ': ' + er.msg;
+        a.addEventListener('click', (ev) => { ev.preventDefault(); document.getElementById(er.id).focus(); });
+        li.appendChild(a); list.appendChild(li);
+      });
+      summary.hidden = false;
+      summary.focus(); // WHY: moving focus to the summary makes screen readers read it immediately
+    } else {
+      summary.hidden = true;
+      status.textContent = 'Thank you, ' + $('#f-name').value.trim() + '. Your registration was submitted.';
+      form.reset();
+    }
+  });
+})();
+
+/* =======================================================================
+   8. SORTABLE TABLE — aria-sort only on the active column.
+   ======================================================================= */
+(() => {
+  const table = $('#sort-table'), tbody = table.tBodies[0], status = $('#sort-status');
+  const ranks = { Easy: 1, Moderate: 2, Hard: 3 };
+  $$('thead th', table).forEach((th, col) => {
+    th.querySelector('button').addEventListener('click', () => {
+      const dir = th.getAttribute('aria-sort') === 'ascending' ? 'descending' : 'ascending';
+      $$('thead th', table).forEach(h => { h.removeAttribute('aria-sort'); h.querySelector('.sort-icon').textContent = '↕'; });
+      th.setAttribute('aria-sort', dir);
+      th.querySelector('.sort-icon').textContent = dir === 'ascending' ? '▲' : '▼';
+      const type = th.dataset.type;
+      const rows = Array.from(tbody.rows);
+      rows.sort((a, b) => {
+        const x = a.cells[col].textContent.trim(), y = b.cells[col].textContent.trim();
+        let c = type === 'num' ? Number(x) - Number(y) : type === 'rank' ? ranks[x] - ranks[y] : x.localeCompare(y);
+        return dir === 'ascending' ? c : -c;
+      });
+      rows.forEach(r => tbody.appendChild(r));
+      // Brief confirmation; aria-sort itself is read when the user moves to the header.
+      status.textContent = 'Sorted by ' + th.querySelector('button').firstChild.textContent.trim() + ', ' + dir + '.';
+    });
+  });
+})();
+
+/* =======================================================================
+   9. ROLE + ACCESSIBLE NAME (simplified) — used by the key log and the inspector.
+   This is an APPROXIMATION of the W3C accname algorithm, good enough for teaching.
+   Browser DevTools' Accessibility pane shows the real computed name.
+   ======================================================================= */
+const NAME_FROM_CONTENT = new Set(['button', 'link', 'tab', 'menuitem', 'option', 'heading', 'cell', 'columnheader', 'rowheader', 'checkbox', 'radio', 'switch', 'treeitem', 'tooltip']);
+function roleOf(el) {
+  const explicit = (el.getAttribute('role') || '').trim().split(/\s+/)[0];
+  if (explicit) return explicit;
+  const tag = el.tagName.toLowerCase();
+  const type = (el.getAttribute('type') || 'text').toLowerCase();
+  switch (tag) {
+    case 'a': return el.hasAttribute('href') ? 'link' : 'generic';
+    case 'button': return 'button';
+    case 'summary': return 'button (summary)';
+    case 'select': return (el.multiple || el.size > 1) ? 'listbox' : 'combobox';
+    case 'textarea': return 'textbox';
+    case 'input':
+      return ({ checkbox: 'checkbox', radio: 'radio', range: 'slider', button: 'button', submit: 'button', reset: 'button', search: 'searchbox', number: 'spinbutton', color: 'color input (no ARIA role)' })[type] || 'textbox';
+    case 'h1': case 'h2': case 'h3': case 'h4': case 'h5': case 'h6': return 'heading';
+    case 'nav': return 'navigation';
+    case 'main': return 'main';
+    case 'header': return 'banner';
+    case 'footer': return 'contentinfo';
+    case 'table': return 'table';
+    case 'th': return el.getAttribute('scope') === 'row' ? 'rowheader' : 'columnheader';
+    case 'td': return 'cell';
+    case 'img': return el.getAttribute('alt') === '' ? 'presentation' : 'img';
+    case 'ul': case 'ol': return 'list';
+    case 'li': return 'listitem';
+    case 'fieldset': return 'group';
+    case 'progress': return 'progressbar';
+    case 'output': return 'status';
+    case 'iframe': return 'iframe';
+    case 'body': return 'document';
+    case 'section': return (el.hasAttribute('aria-label') || el.hasAttribute('aria-labelledby')) ? 'region' : 'generic';
+    default: return 'generic';
+  }
+}
+function textOf(node) {
+  let s = '';
+  node.childNodes.forEach(c => {
+    if (c.nodeType === 3) s += c.nodeValue;
+    else if (c.nodeType === 1) {
+      if (c.getAttribute('aria-hidden') === 'true' || c.hidden) return; // hidden content is excluded from names
+      if (c.tagName === 'IMG') s += ' ' + (c.getAttribute('alt') || '') + ' ';
+      else s += ' ' + (c.getAttribute('aria-label') || textOf(c)) + ' ';
+    }
+  });
+  return s.replace(/\s+/g, ' ').trim();
+}
+function accName(el) {
+  if (!el || el.nodeType !== 1) return '';
+  const doc = el.ownerDocument;
+  const lb = el.getAttribute('aria-labelledby');
+  if (lb) { const t = lb.split(/\s+/).map(id => { const r = doc.getElementById(id); return r ? textOf(r) : ''; }).join(' ').trim(); if (t) return t; }
+  const al = el.getAttribute('aria-label'); if (al && al.trim()) return al.trim();
+  if (el.labels && el.labels.length) return Array.from(el.labels).map(textOf).join(' ').trim();
+  if (el.tagName === 'IMG') return el.getAttribute('alt') || '';
+  if (el.tagName === 'FIELDSET') { const lg = el.querySelector('legend'); if (lg) return textOf(lg); }
+  if (el.tagName === 'TABLE') { const c = el.querySelector('caption'); if (c) return textOf(c); }
+  if (el.tagName === 'IFRAME') return el.title || '';
+  if (NAME_FROM_CONTENT.has(roleOf(el)) || /^button/.test(roleOf(el))) { const t = textOf(el); if (t) return t; }
+  if (el.title) return el.title;
+  if (el.placeholder) return el.placeholder + ' (from placeholder: not a reliable label)';
+  return '';
+}
+function describeEl(el) {
+  if (!el || el === document.body || el === document.documentElement) return 'page body (no element focused)';
+  const name = accName(el);
+  return '<' + el.tagName.toLowerCase() + '> role: ' + roleOf(el) + ', name: ' + (name ? '“' + (name.length > 60 ? name.slice(0, 57) + '…' : name) + '”' : '(none!)');
+}
+
+/* =======================================================================
+   10. KEYBOARD EVENT LOG
+   ======================================================================= */
+const KeyLog = (() => {
+  const list = $('#kl-list'), current = $('#kl-current'), pauseBtn = $('#kl-pause');
+  let paused = false, focusCount = 0;
+  const MAX = 60;
+  function add(html, cls) {
+    if (paused) return;
+    const li = document.createElement('li');
+    if (cls) li.className = cls;
+    li.innerHTML = html;
+    list.insertBefore(li, list.firstChild);
+    while (list.children.length > MAX) list.lastChild.remove();
+  }
+  function keyLabel(e) {
+    const t = e.target;
+    const editable = t.isContentEditable || (t.tagName === 'TEXTAREA') || (t.tagName === 'INPUT' && !/^(checkbox|radio|range|color|button|submit|reset)$/.test(t.type));
+    if (editable && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) return 'character key (typed text not logged)';
+    const mods = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && e.key !== 'Shift' && 'Shift', e.metaKey && 'Meta'].filter(Boolean);
+    const k = e.key === ' ' ? 'Space' : e.key;
+    return [...mods, k].join('+');
+  }
+  document.addEventListener('keydown', (e) => {
+    if (['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;
+    add('<span class="k">⌨ ' + esc(keyLabel(e)) + '</span> on ' + esc(describeEl(e.target)));
+  }, true);
+  document.addEventListener('focusin', (e) => {
+    const d = describeEl(e.target);
+    current.textContent = d;
+    focusCount++;
+    add('<span class="k">◎ Focus #' + focusCount + '</span> → ' + esc(d), 'focus-entry');
+  }, true);
+  pauseBtn.addEventListener('click', () => {
+    paused = !paused;
+    pauseBtn.setAttribute('aria-pressed', String(paused));
+  });
+  $('#kl-clear').addEventListener('click', () => { list.innerHTML = ''; focusCount = 0; announce('Log cleared.'); });
+})();
+
+/* =======================================================================
+   11. ARIA INSPECTOR — draws badges over each component.
+   ======================================================================= */
+const Inspector = (() => {
+  const btn = $('#inspector-toggle'), layer = $('#inspector-layer'), gallery = $('#m1-gallery');
+  let on = false, raf = 0;
+  const STATE_ATTRS = ['aria-selected', 'aria-expanded', 'aria-pressed', 'aria-checked', 'aria-invalid', 'aria-required', 'aria-sort', 'aria-haspopup', 'aria-modal', 'aria-live', 'aria-current'];
+  const SEL = '[role]:not([role="none"]):not([role="presentation"]), a[href], button, input, select, textarea, table, [aria-live]';
+  function render() {
+    raf = 0;
+    if (!on || gallery.offsetParent === null) return;
+    layer.innerHTML = '';
+    const g = gallery.getBoundingClientRect();
+    $$(SEL, gallery).forEach(el => {
+      if (layer.contains(el)) return;
+      const r = el.getBoundingClientRect();
+      if (!r.width && !r.height) return; // not rendered
+      const states = STATE_ATTRS.filter(a => el.hasAttribute(a)).map(a => a.replace('aria-', '') + '=' + el.getAttribute(a));
+      if (el.required) states.push('required');
+      if (el.type === 'checkbox') states.push('checked=' + el.checked);
+      if (el.hasAttribute('tabindex')) states.push('tabindex=' + el.getAttribute('tabindex'));
+      const name = accName(el);
+      const label = roleOf(el) + (name ? ' “' + name + '”' : ' (no name)') + (states.length ? ' [' + states.join(', ') + ']' : '');
+      const box = document.createElement('div');
+      box.className = 'inspector-outline';
+      Object.assign(box.style, { left: (r.left - g.left) + 'px', top: (r.top - g.top) + 'px', width: r.width + 'px', height: r.height + 'px' });
+      const badge = document.createElement('div');
+      badge.className = 'inspector-badge';
+      badge.textContent = label;
+      badge.title = label;
+      Object.assign(badge.style, { left: Math.max(0, r.left - g.left) + 'px', top: Math.max(0, r.top - g.top - 16) + 'px' });
+      layer.append(box, badge);
+    });
+  }
+  function refresh() { if (on && !raf) raf = requestAnimationFrame(render); }
+  btn.addEventListener('click', () => {
+    on = !on;
+    btn.setAttribute('aria-pressed', String(on));
+    layer.hidden = !on;
+    if (on) refresh(); else layer.innerHTML = '';
+  });
+  new MutationObserver((muts) => { if (muts.some(m => !layer.contains(m.target))) refresh(); })
+    .observe(gallery, { attributes: true, childList: true, subtree: true, characterData: true });
+  window.addEventListener('resize', refresh);
+  document.addEventListener('focusin', refresh);
+  return { refresh };
+})();
+
+/* =======================================================================
+   12. COLOR MATH — exactly as defined in WCAG 2.x
+   Relative luminance: L = 0.2126 R + 0.7152 G + 0.0722 B, with each channel linearized:
+     c = c8bit / 255;  c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ^ 2.4
+   WCAG's text uses 0.03928 (from an older sRGB draft); the sRGB standard uses 0.04045. No 8-bit
+   value falls between the two (10/255 = 0.0392, 11/255 = 0.0431), so the results are identical.
+   Contrast ratio = (L_lighter + 0.05) / (L_darker + 0.05), from 1:1 to 21:1.
+   ======================================================================= */
+function parseHex(str) {
+  let s = String(str).trim().replace(/^#/, '');
+  if (/^[0-9a-f]{3}$/i.test(s)) s = s.split('').map(c => c + c).join('');
+  if (!/^[0-9a-f]{6}$/i.test(s)) return null;
+  return [0, 2, 4].map(i => parseInt(s.slice(i, i + 2), 16));
+}
+const toHex = (rgb) => '#' + rgb.map(v => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0')).join('');
+function channel(c) { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+function luminance([r, g, b]) { return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b); }
+function contrast(a, b) { const l1 = luminance(a), l2 = luminance(b); return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05); }
+// WHY truncate instead of round: rounding 4.497 up to "4.50" would make a failing pair look like a pass.
+const fmtRatio = (r) => (Math.floor(r * 100) / 100).toFixed(2);
+function rgbToHsl([r, g, b]) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b); let h = 0, s = 0; const l = (max + min) / 2;
+  if (max !== min) {
+    const d = max - min; s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60;
+  }
+  return [h, s * 100, l * 100];
+}
+function hslToRgb(h, s, l) {
+  s /= 100; l /= 100;
+  const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+  const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  return [f(0), f(8), f(4)].map(v => Math.round(v * 255));
+}
+/* Nearest passing color: search lightness outwards in both directions in 0.5% steps, so the
+   first hit is the smallest change. Each candidate is checked AFTER rounding to 8-bit hex. */
+function suggestColor(moving, fixed, target) {
+  if (contrast(moving, fixed) >= target) return { rgb: moving, already: true };
+  const [h, s, l] = rgbToHsl(moving);
+  for (let d = 0.5; d <= 100; d += 0.5) {
+    for (const L of [l - d, l + d]) {
+      if (L < 0 || L > 100) continue;
+      const c = hslToRgb(h, s, L);
+      if (contrast(c, fixed) >= target) return { rgb: c };
+    }
+  }
+  return null;
+}
+function parseCssColor(str) {
+  const m = /rgba?\(([^)]+)\)/.exec(str || '');
+  if (!m) return null;
+  const p = m[1].split(/[\s,\/]+/).filter(Boolean).map(parseFloat);
+  return { rgb: [p[0], p[1], p[2]], a: p.length > 3 ? p[3] : 1 };
+}
+const blend = (top, a, base) => top.map((v, i) => v * a + base[i] * (1 - a));
+
+/* =======================================================================
+   13. CONTRAST CHECKER UI
+   ======================================================================= */
+const CC = (() => {
+  const fgP = $('#cc-fg-picker'), fgH = $('#cc-fg-hex'), bgP = $('#cc-bg-picker'), bgH = $('#cc-bg-hex');
+  const out = $('#cc-ratio'), tbody = $('#cc-results tbody'), preview = $('#cc-preview');
+  const CRITERIA = [
+    ['SC 1.4.3 AA – normal text', 4.5], ['SC 1.4.3 AA – large text', 3], ['SC 1.4.11 AA – UI components & graphics', 3],
+    ['SC 1.4.6 AAA – normal text', 7], ['SC 1.4.6 AAA – large text', 4.5],
+  ];
+  let fg = parseHex(fgH.value), bg = parseHex(bgH.value);
+  const speak = debounce((r) => {
+    const aa = r >= 4.5 ? 'passes' : 'fails';
+    announce('Contrast ' + fmtRatio(r) + ' to 1. ' + aa + ' AA for normal text' + (r < 4.5 && r >= 3 ? ', passes for large text and UI components.' : '.'));
+  }, 900);
+  function badge(pass) {
+    return pass ? '<span class="badge pass"><span class="icon" aria-hidden="true">✓</span>Pass</span>'
+                : '<span class="badge fail"><span class="icon" aria-hidden="true">✗</span>Fail</span>';
+  }
+  function render(announceIt) {
+    const r = contrast(fg, bg);
+    out.textContent = fmtRatio(r) + ':1';
+    tbody.innerHTML = CRITERIA.map(([n, t]) => '<tr><th scope="row">' + esc(n) + '</th><td>' + t + ':1</td><td>' + badge(r >= t) + '</td></tr>').join('');
+    preview.style.color = toHex(fg);
+    preview.style.background = toHex(bg);
+    if (announceIt) speak(r);
+  }
+  function bindPair(picker, hex, errEl, setter) {
+    picker.addEventListener('input', () => { hex.value = picker.value; hex.removeAttribute('aria-invalid'); errEl.hidden = true; setter(parseHex(picker.value)); render(true); });
+    hex.addEventListener('input', () => {
+      const v = parseHex(hex.value);
+      if (v) { hex.removeAttribute('aria-invalid'); errEl.hidden = true; picker.value = toHex(v); setter(v); render(true); }
+    });
+    // Validate on blur/change, not on every keystroke, so partial typing is not flagged as an error.
+    hex.addEventListener('change', () => {
+      const v = parseHex(hex.value);
+      if (!v) {
+        hex.setAttribute('aria-invalid', 'true');
+        errEl.innerHTML = '<span aria-hidden="true">⚠</span><span>Error: “' + esc(hex.value) + '” is not a valid hex color. Use #RGB or #RRGGBB.</span>';
+        errEl.hidden = false;
+      }
+    });
+  }
+  bindPair(fgP, fgH, $('#cc-fg-err'), v => fg = v);
+  bindPair(bgP, bgH, $('#cc-bg-err'), v => bg = v);
+  function set(newFg, newBg) {
+    if (newFg) { fg = newFg; fgH.value = toHex(fg); fgP.value = toHex(fg); }
+    if (newBg) { bg = newBg; bgH.value = toHex(bg); bgP.value = toHex(bg); }
+    render(true);
+  }
+  $('#cc-swap').addEventListener('click', () => set(bg.slice(), fg.slice()));
+  $('#sg-run').addEventListener('click', () => {
+    const target = parseFloat($('#sg-target').value);
+    const adjust = $('input[name="sg-adjust"]:checked').value;
+    const res = adjust === 'fg' ? suggestColor(fg, bg, target) : suggestColor(bg, fg, target);
+    const box = $('#sg-out');
+    box.innerHTML = '';
+    if (!res) {
+      box.textContent = 'No lightness of this hue reaches ' + target + ':1 against the other color. Try adjusting the other color instead.';
+      return;
+    }
+    const hex = toHex(res.rgb);
+    const ratio = adjust === 'fg' ? contrast(res.rgb, bg) : contrast(fg, res.rgb);
+    if (res.already) { box.textContent = 'This pair already meets ' + target + ':1 (' + fmtRatio(ratio) + ':1).'; return; }
+    const p = document.createElement('p'); p.style.margin = '0';
+    p.innerHTML = '<span class="sw" style="background:' + hex + '" aria-hidden="true"></span>Suggested ' + (adjust === 'fg' ? 'text' : 'background') + ' color: <strong>' + hex + '</strong> (' + fmtRatio(ratio) + ':1)';
+    const apply = document.createElement('button');
+    apply.type = 'button'; apply.className = 'btn btn-secondary'; apply.textContent = 'Apply ' + hex;
+    apply.addEventListener('click', () => { adjust === 'fg' ? set(res.rgb, null) : set(null, res.rgb); box.textContent = 'Applied ' + hex + '.'; });
+    box.append(p, apply);
+  });
+  render(false);
+  return { set };
+})();
+
+/* =======================================================================
+   14. SAMPLE PAGES (Before / After)
+   WHY iframes: each sample is a separate document, so the Before page can really lack a
+   lang attribute and title, and its positive tabindex values and keyboard trap only affect
+   its own frame. They are srcdoc frames, so they share this page's origin and the lab tools
+   can read their DOM and computed styles.
+   ======================================================================= */
+const svgURI = (svg) => 'data:image/svg+xml,' + encodeURIComponent(svg);
+const IMG = {
+  logo: svgURI('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 34"><circle cx="17" cy="17" r="16" fill="#e9f5ee"/><path d="M5 25 L14 11 L19 18 L23 13 L30 25Z" fill="#1d4d3a"/><text x="38" y="23" font-family="Arial, sans-serif" font-size="16" font-weight="700" fill="#ffffff" letter-spacing="1">KESTREL</text></svg>'),
+  tent: svgURI('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 110"><rect width="200" height="110" fill="#dcefe3"/><rect y="88" width="200" height="22" fill="#6fae7f"/><path d="M40 92 L100 24 L160 92Z" fill="#2f6b4a"/><path d="M100 24 L88 92 L112 92Z" fill="#163b2a"/></svg>'),
+  pack: svgURI('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 110"><rect width="200" height="110" fill="#fbe8d9"/><rect x="70" y="18" width="60" height="80" rx="14" fill="#d9692b"/><rect x="80" y="55" width="40" height="30" rx="6" fill="#a84d1c"/><path d="M85 18 Q100 2 115 18" fill="none" stroke="#7a3812" stroke-width="5"/></svg>'),
+  lantern: svgURI('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 110"><rect width="200" height="110" fill="#2b2f3a"/><circle cx="100" cy="58" r="34" fill="#ffd36b" opacity="0.35"/><rect x="84" y="36" width="32" height="46" rx="6" fill="#ffd36b"/><rect x="80" y="30" width="40" height="8" rx="3" fill="#b08a3e"/><rect x="80" y="80" width="40" height="8" rx="3" fill="#b08a3e"/><path d="M88 30 Q100 12 112 30" fill="none" stroke="#b08a3e" stroke-width="4"/></svg>'),
+  divider: svgURI('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 18" preserveAspectRatio="none"><path d="M0 9 Q25 0 50 9 T100 9 T150 9 T200 9 T250 9 T300 9 T350 9 T400 9" fill="none" stroke="#9cc5ad" stroke-width="3"/></svg>'),
+};
+const ICON = {
+  cart: (hidden) => '<svg viewBox="0 0 24 24" width="22" height="22"' + (hidden ? ' aria-hidden="true" focusable="false"' : '') + '><path d="M3 4h2l2.4 10.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 8H6.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="19" r="1.6" fill="currentColor"/><circle cx="17" cy="19" r="1.6" fill="currentColor"/></svg>',
+  prev: (hidden) => '<svg viewBox="0 0 24 24" width="20" height="20"' + (hidden ? ' aria-hidden="true" focusable="false"' : '') + '><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>',
+  next: (hidden) => '<svg viewBox="0 0 24 24" width="20" height="20"' + (hidden ? ' aria-hidden="true" focusable="false"' : '') + '><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>',
+};
+const PRODUCTS = [
+  { name: 'Ridge 2 Tent', img: IMG.tent, alt: 'Green two-person dome tent pitched on grass', desc: 'Two-person dome tent with a full rain fly, two doors and a 1.9 kg trail weight.', price: '$249' },
+  { name: 'Summit 30 Pack', img: IMG.pack, alt: 'Orange 30-litre hiking backpack with a front pocket', desc: 'A 30-litre daypack with a ventilated back panel, hip belt and rain cover.', price: '$119' },
+  { name: 'Ember Lantern', img: IMG.lantern, alt: 'Brass camping lantern glowing in the dark', desc: 'Rechargeable LED lantern with warm light, 40-hour battery and a hanging hook.', price: '$45' },
+];
+
+/* ---------- BEFORE: deliberately inaccessible. Every failure is tagged data-issue="n"
+   (n matches the issue tracker) so markers can be shown. ---------- */
+const BEFORE_HTML = `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Untitled</title>
+<style>
+body{margin:0;background:#fff}
+.page{width:720px;font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#333;background:#fff;position:relative}
+*:focus{outline:none}
+.topbar{display:flex;align-items:center;gap:16px;height:56px;padding:0 12px;background:#52796f}
+.topbar img{width:120px;height:28px;display:block}
+.nav{display:flex;gap:16px;flex:1}
+.nav a{color:#a3c4bc;text-decoration:none;font-size:13px}
+.icon-btn{background:transparent;border:0;width:32px;height:32px;padding:4px;cursor:pointer;color:#cad2c5}
+.cart-count{color:#cad2c5;font-size:12px}
+.hero{height:170px;overflow:hidden;padding:16px;background:#f1f5f2;box-sizing:border-box}
+.hero h1{margin:0 0 6px;font-size:26px;color:#2d3a33}
+.hero p{margin:0;color:#9aa59e}
+.carousel{display:flex;align-items:center;gap:6px;margin-top:14px;height:44px}
+.carousel .icon-btn{color:#9aa59e}
+.slide{display:none;flex:1;background:#fffbe6;border:1px solid #f3e7b3;padding:0 10px;color:#c9a227;font-size:13px;height:36px;line-height:36px;overflow:hidden;white-space:nowrap}
+.slide.active{display:block}
+.divider{display:block;width:100%;height:18px;margin:6px 0}
+.section-title{font-size:18px;font-weight:bold;color:#2d3a33;margin:14px 12px 8px}
+.cards{display:flex;flex-direction:row-reverse;justify-content:flex-end;gap:12px;padding:0 12px}
+.card{width:220px;height:316px;overflow:hidden;border:1px solid #eee;border-radius:6px;background:#fafafa}
+.card img{width:220px;height:121px;display:block}
+.card .name{font-size:16px;font-weight:bold;margin:8px 10px 4px;color:#333}
+.card .desc{font-size:13px;color:#a0a0a0;margin:0 10px 6px;height:54px;line-height:18px;overflow:hidden}
+.card .price{margin:0 10px;color:#333}
+.btn{display:inline-block;margin:8px 10px 6px;width:84px;height:32px;line-height:32px;text-align:center;white-space:nowrap;overflow:hidden;background:#8fd4b0;color:#fff;border-radius:4px;cursor:pointer;font-size:13px}
+.card a{display:block;margin:0 10px;color:#7aa6c2;font-size:13px}
+#cart-msg{margin:8px 12px;color:#7cb77f;min-height:18px}
+table{margin:0 12px;border-collapse:collapse;width:696px}
+td{border:1px solid #ddd;padding:6px 8px}
+td.hd{font-weight:bold;background:#eee}
+form{margin:0 12px;display:grid;grid-template-columns:220px 220px;gap:10px}
+input,textarea{border:1px solid #e3e3e3;height:30px;padding:0 8px;font:13px Arial,sans-serif;color:#333;background:#fff}
+textarea{height:60px;grid-column:span 2;padding:6px 8px}
+input.invalid,textarea.invalid{border-color:#e53935}
+.submit{width:100px;height:32px;background:#8fd4b0;color:#fff;border:0;border-radius:4px;font-size:13px;cursor:pointer}
+#form-msg{grid-column:span 2;color:#7cb77f;min-height:18px}
+.newsletter{margin:16px 12px;padding:12px;border:1px dashed #bbb}
+.nl-title{font-weight:bold;margin-bottom:6px}
+.lab-note{background:#fff3cd;color:#1a1a1a;border:2px solid #1a1a1a;padding:6px 8px;font-size:13px;margin:8px 0 0}
+.footer{margin-top:16px;padding:12px;background:#3a4a43;color:#6b7c74;font-size:12px}
+.footer a{color:#8aa197}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="topbar" data-issue="3,8,9">
+    <span data-issue="4"><img src="${IMG.logo}"></span>
+    <div class="nav" data-issue="10">
+      <a href="#" tabindex="3">Shop</a>
+      <a href="#" tabindex="1">About</a>
+      <a href="#" tabindex="2">Contact</a>
+    </div>
+    <span data-issue="6"><button class="icon-btn" id="cart-btn">${ICON.cart(false)}</button></span>
+    <span class="cart-count" id="cart-count">0</span>
+  </div>
+  <div class="hero" data-issue="20">
+    <h1>Gear up for the trail</h1>
+    <p data-issue="10">Lightweight equipment for weekend adventures. Free shipping over $50.</p>
+    <div class="carousel" data-issue="17,6">
+      <button class="icon-btn" id="prev">${ICON.prev(false)}</button>
+      <div class="slide active">Spring sale: 20% off all tents</div>
+      <div class="slide">Free returns for 60 days</div>
+      <div class="slide">New: ultralight titanium cookware</div>
+      <button class="icon-btn" id="next">${ICON.next(false)}</button>
+    </div>
+  </div>
+  <div data-issue="5"><img class="divider" src="${IMG.divider}"></div>
+  <h4 class="section-title" data-issue="13">Featured products</h4>
+  <div class="cards" data-issue="8">
+${PRODUCTS.map(p => `    <div class="card" data-issue="4,7,12,20,22">
+      <img src="${p.img}">
+      <div class="name">${p.name}</div>
+      <p class="desc">${p.desc}</p>
+      <div class="price">${p.price}</div>
+      <div class="btn" data-product="${p.name}">Add to cart</div>
+      <a href="#">Click here</a>
+    </div>`).join('\n')}
+  </div>
+  <div id="cart-msg" data-issue="19"></div>
+  <div class="section-title" data-issue="13">Trail comparison</div>
+  <div data-issue="18">
+  <table>
+    <tr><td class="hd">Trail</td><td class="hd">Distance</td><td class="hd">Elevation gain</td><td class="hd">Difficulty</td></tr>
+    <tr><td>Cedar Loop</td><td>5 km</td><td>120 m</td><td>Easy</td></tr>
+    <tr><td>Falcon Ridge</td><td>12 km</td><td>640 m</td><td>Hard</td></tr>
+    <tr><td>Mill Creek</td><td>8 km</td><td>310 m</td><td>Moderate</td></tr>
+  </table>
+  </div>
+  <div class="section-title" data-issue="13">Contact us</div>
+  <div data-issue="11,14,15,21">
+  <form id="contact" novalidate>
+    <input id="c-name" placeholder="Name">
+    <input id="c-email" placeholder="Email">
+    <textarea id="c-msg" placeholder="Message"></textarea>
+    <button type="submit" class="submit">Send</button>
+    <div id="form-msg"></div>
+  </form>
+  </div>
+  <div class="newsletter" id="nl" data-issue="16">
+    <div class="nl-title">Get trail news</div>
+    <input id="nl-email" placeholder="Your email">
+    <button type="button" id="nl-btn" class="submit">Join</button>
+    <p class="lab-note"><strong>Lab note:</strong> this box is an intentional keyboard trap (SC 2.1.2 failure). Once focus is inside, Tab and Shift+Tab cannot leave. Press Escape to release focus.</p>
+  </div>
+  <div class="footer" data-issue="10,12">&copy; 2026 Kestrel Outfitters. For our returns policy <a href="#">click here</a>.</div>
+</div>
+<script>
+(function(){
+  document.addEventListener('click', function(e){ var a = e.target.closest('a[href="#"]'); if (a) e.preventDefault(); });
+  /* Issue 17: rotates every 3 s forever; no pause control. */
+  var slides = [].slice.call(document.querySelectorAll('.slide')), i = 0;
+  function show(n){ slides[i].classList.remove('active'); i = (n + slides.length) % slides.length; slides[i].classList.add('active'); }
+  setInterval(function(){ show(i + 1); }, 3000);
+  document.getElementById('prev').addEventListener('click', function(){ show(i - 1); });
+  document.getElementById('next').addEventListener('click', function(){ show(i + 1); });
+  /* Issues 7 + 19: div "buttons" (mouse only) and a silent status message. */
+  var count = 0;
+  [].forEach.call(document.querySelectorAll('.btn'), function(b){
+    b.addEventListener('click', function(){
+      count++;
+      document.getElementById('cart-count').textContent = count;
+      document.getElementById('cart-msg').textContent = b.getAttribute('data-product') + ' added to cart';
+    });
+  });
+  /* Issue 15: errors shown by a red border only. */
+  document.getElementById('contact').addEventListener('submit', function(e){
+    e.preventDefault(); var ok = true;
+    ['c-name','c-email','c-msg'].forEach(function(id){
+      var el = document.getElementById(id);
+      var bad = !el.value.trim() || (id === 'c-email' && el.value.indexOf('@') < 0);
+      el.classList.toggle('invalid', bad); if (bad) ok = false;
+    });
+    document.getElementById('form-msg').textContent = ok ? 'Thanks! Your message was sent.' : '';
+  });
+  /* Issue 16: keyboard trap. Escape is the lab's escape hatch, documented in the lab note. */
+  var nl = document.getElementById('nl'), a = document.getElementById('nl-email'), b = document.getElementById('nl-btn');
+  nl.addEventListener('keydown', function(e){
+    if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === a ? b : a).focus(); }
+    else if (e.key === 'Escape') { document.querySelector('.footer a').focus(); }
+  });
+})();
+<\/script>
+</body>
+</html>`;
+
+/* ---------- AFTER: every issue fixed. Uses rem units and container queries.
+   WHY container queries instead of media queries: the lab's lens clones this page into a
+   shadow root; container queries respond to the clone's width just like the real frame. ---------- */
+const AFTER_HTML = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trail gear and outdoor equipment – Kestrel Outfitters</title>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:#fff}
+.page{container-type:inline-size;position:relative;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:1rem;line-height:1.5;color:#1f2a24;background:#fff;overflow-wrap:break-word}
+.visually-hidden{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
+:focus-visible{outline:3px solid #1a5fb4;outline-offset:2px;box-shadow:0 0 0 2px #fff}
+.skip{position:absolute;left:.5rem;top:-20rem;z-index:10;background:#1f2a24;color:#fff;padding:.75rem 1rem;border-radius:.25rem}
+.skip:focus{top:.5rem}
+.topbar{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem 1rem;padding:.5rem 1rem;background:#1d4d3a;color:#fff}
+.brand{display:inline-flex;align-items:center;min-height:2.75rem}
+.brand img{width:7.5rem;height:auto;display:block}
+.topbar ul{display:flex;flex-wrap:wrap;gap:0 .75rem;list-style:none;margin:0;padding:0}
+.topbar nav a{display:inline-flex;align-items:center;min-height:2.75rem;padding:0 .25rem;color:#fff}
+.cart-btn{margin-left:auto;display:inline-flex;align-items:center;gap:.375rem;min-height:2.75rem;padding:0 .75rem;background:transparent;color:#fff;border:2px solid #fff;border-radius:.375rem;font:inherit;cursor:pointer}
+.hero{padding:1.25rem 1rem;background:#eef5f0}
+.hero h1{margin:0 0 .5rem;font-size:1.75rem;line-height:1.2}
+.hero p{margin:0 0 1rem;color:#3d4a43}
+.carousel{border:1px solid #6b7c74;border-radius:.5rem;background:#fff;padding:.5rem}
+.carousel-controls{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.icon-btn,.rot-btn{display:inline-flex;align-items:center;justify-content:center;gap:.375rem;min-width:2.75rem;min-height:2.75rem;padding:0 .625rem;background:#fff;color:#1f2a24;border:2px solid #4d5a53;border-radius:.375rem;font:inherit;cursor:pointer}
+.slide{padding:.5rem .25rem 0;color:#5c4100;font-weight:600}
+.divider{display:block;width:100%;height:1.125rem;margin:.5rem 0}
+h2{font-size:1.375rem;line-height:1.3;margin:1.5rem 1rem .75rem;color:#1f2a24}
+.cards{display:grid;grid-template-columns:1fr;gap:1rem;padding:0 1rem;margin:0;list-style:none}
+.card{display:flex;flex-direction:column;border:1px solid #6b7c74;border-radius:.5rem;background:#fafafa}
+.card img{display:block;width:100%;height:auto;border-radius:.5rem .5rem 0 0}
+.card h3{margin:.75rem .75rem .25rem;font-size:1.125rem;line-height:1.3}
+.card p{margin:0 .75rem .5rem;color:#444d48}
+.card .price{color:#1f2a24;font-weight:700}
+.card-actions{margin-top:auto;display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;padding:.25rem .75rem .75rem}
+.btn{min-height:2.75rem;padding:.5rem 1rem;background:#1d6b47;color:#fff;border:2px solid #1d6b47;border-radius:.375rem;font:inherit;font-weight:600;cursor:pointer}
+.card a{color:#1a5a8a}
+.status{margin:.75rem 1rem;min-height:1.5em;font-weight:600;color:#1d4d3a}
+.table-wrap{margin:0 1rem;overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:26rem}
+caption{text-align:left;font-weight:700;padding:.25rem 0 .5rem}
+th,td{border:1px solid #8a968f;padding:.5rem .75rem;text-align:left}
+thead th{background:#e7efe9}
+.hint-line{margin:0 1rem .75rem;color:#444d48}
+.form-grid{display:grid;grid-template-columns:1fr;gap:1rem;margin:0 1rem}
+.field label{display:block;font-weight:600;margin-bottom:.25rem}
+.req{font-weight:400;color:#444d48}
+input,textarea{width:100%;min-height:2.75rem;padding:.5rem .625rem;font:inherit;color:#1f2a24;background:#fff;border:1px solid #6b7c74;border-radius:.25rem}
+textarea{min-height:6rem}
+[aria-invalid="true"]{border:2px solid #b3261e}
+.error{display:flex;gap:.375rem;margin:.25rem 0 0;color:#b3261e;font-weight:600}
+.full{grid-column:1/-1}
+.newsletter{margin:1.5rem 1rem;padding:1rem;border:1px solid #6b7c74;border-radius:.5rem}
+.newsletter h2{margin:0 0 .5rem}
+.newsletter .row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:flex-end}
+.newsletter .field{flex:1 1 12rem}
+.newsletter .status{margin:.5rem 0 0}
+.footer{margin-top:1.5rem;padding:1rem;background:#1d4d3a;color:#fff}
+.footer p{margin:0}
+.footer a{color:#fff}
+@container (min-width: 40rem){
+  .cards{grid-template-columns:repeat(3,1fr)}
+  .form-grid{grid-template-columns:1fr 1fr}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="page">
+  <a class="skip" href="#main">Skip to main content</a>
+  <header class="topbar">
+    <a class="brand" href="#"><img src="${IMG.logo}" alt="Kestrel Outfitters home" width="120" height="28"></a>
+    <nav aria-label="Main"><ul><li><a href="#">Shop</a></li><li><a href="#">About</a></li><li><a href="#">Contact</a></li></ul></nav>
+    <button type="button" class="cart-btn">${ICON.cart(true)}<span>Cart</span> <span id="cart-count">(0 items)</span></button>
+  </header>
+  <main id="main" tabindex="-1">
+    <section class="hero" aria-labelledby="hero-title">
+      <h1 id="hero-title">Gear up for the trail</h1>
+      <p>Lightweight equipment for weekend adventures. Free shipping over $50.</p>
+      <section class="carousel" aria-roledescription="carousel" aria-label="Promotions">
+        <div class="carousel-controls">
+          <button type="button" class="rot-btn" id="rot">Pause promotions</button>
+          <button type="button" class="icon-btn" id="prev" aria-label="Previous promotion">${ICON.prev(true)}</button>
+          <button type="button" class="icon-btn" id="next" aria-label="Next promotion">${ICON.next(true)}</button>
+        </div>
+        <div id="slides" aria-live="off">
+          <div class="slide" role="group" aria-roledescription="slide" aria-label="1 of 3">Spring sale: 20% off all tents</div>
+          <div class="slide" role="group" aria-roledescription="slide" aria-label="2 of 3" hidden>Free returns for 60 days</div>
+          <div class="slide" role="group" aria-roledescription="slide" aria-label="3 of 3" hidden>New: ultralight titanium cookware</div>
+        </div>
+      </section>
+    </section>
+    <img class="divider" src="${IMG.divider}" alt="">
+    <section aria-labelledby="featured-title">
+      <h2 id="featured-title">Featured products</h2>
+      <ul class="cards">
+${PRODUCTS.map((p, i) => `        <li class="card">
+          <img src="${p.img}" alt="${p.alt}">
+          <h3 id="prod-${i}">${p.name}</h3>
+          <p>${p.desc}</p>
+          <p class="price">${p.price}</p>
+          <div class="card-actions">
+            <button type="button" class="btn" data-product="${p.name}" aria-describedby="prod-${i}">Add to cart</button>
+            <a href="#">${p.name} details</a>
+          </div>
+        </li>`).join('\n')}
+      </ul>
+      <p class="status" role="status" id="cart-status"></p>
+    </section>
+    <section aria-labelledby="trails-title">
+      <h2 id="trails-title">Trail comparison</h2>
+      <div class="table-wrap" role="region" aria-labelledby="trails-caption" tabindex="0">
+        <table>
+          <caption id="trails-caption">Distance, elevation gain and difficulty of three local trails</caption>
+          <thead><tr><th scope="col">Trail</th><th scope="col">Distance</th><th scope="col">Elevation gain</th><th scope="col">Difficulty</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Cedar Loop</th><td>5 km</td><td>120 m</td><td>Easy</td></tr>
+            <tr><th scope="row">Falcon Ridge</th><td>12 km</td><td>640 m</td><td>Hard</td></tr>
+            <tr><th scope="row">Mill Creek</th><td>8 km</td><td>310 m</td><td>Moderate</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section aria-labelledby="contact-title">
+      <h2 id="contact-title">Contact us</h2>
+      <p class="hint-line">All fields are required.</p>
+      <form id="contact" novalidate>
+        <div class="form-grid">
+          <div class="field"><label for="c-name">Name <span class="req">(required)</span></label><input id="c-name" name="name" autocomplete="name" required><p class="error" id="c-name-err" hidden></p></div>
+          <div class="field"><label for="c-email">Email <span class="req">(required)</span></label><input id="c-email" name="email" type="email" autocomplete="email" required><p class="error" id="c-email-err" hidden></p></div>
+          <div class="field full"><label for="c-msg">Message <span class="req">(required)</span></label><textarea id="c-msg" name="message" required></textarea><p class="error" id="c-msg-err" hidden></p></div>
+          <div class="full"><button type="submit" class="btn">Send message</button></div>
+        </div>
+        <p class="status" role="status" id="form-status"></p>
+      </form>
+    </section>
+    <section class="newsletter" aria-labelledby="nl-title">
+      <h2 id="nl-title">Get trail news</h2>
+      <form id="nl-form" novalidate>
+        <div class="row">
+          <div class="field"><label for="nl-email">Email address</label><input id="nl-email" type="email" autocomplete="email"></div>
+          <button type="submit" class="btn">Join newsletter</button>
+        </div>
+        <p class="status" role="status" id="nl-status"></p>
+      </form>
+    </section>
+  </main>
+  <footer class="footer"><p>&copy; 2026 Kestrel Outfitters. Read our <a href="#">returns and refunds policy</a>.</p></footer>
+</div>
+<script>
+(function(){
+  /* In-page links: move focus to the target (also makes the skip link work inside this frame). */
+  document.addEventListener('click', function(e){
+    var a = e.target.closest('a[href^="#"]'); if (!a) return;
+    e.preventDefault();
+    var t = document.getElementById(a.getAttribute('href').slice(1)); if (t) t.focus();
+  });
+  /* Carousel: rotation can be paused (SC 2.2.2); it also pauses on hover/focus (APG carousel). */
+  var slides = [].slice.call(document.querySelectorAll('.slide')), i = 0, timer = null;
+  var userPaused = window.matchMedia('(prefers-reduced-motion: reduce)').matches, focusPause = false, hoverPause = false;
+  var live = document.getElementById('slides'), rot = document.getElementById('rot'), car = document.querySelector('.carousel');
+  function show(n){ slides[i].hidden = true; i = (n + slides.length) % slides.length; slides[i].hidden = false; }
+  function sync(){
+    var run = !userPaused && !focusPause && !hoverPause;
+    if (run && !timer) timer = setInterval(function(){ show(i + 1); }, 6000);
+    if (!run && timer) { clearInterval(timer); timer = null; }
+    /* Announce slide changes only when the user is driving them, not while auto-rotating. */
+    live.setAttribute('aria-live', run ? 'off' : 'polite');
+    rot.textContent = userPaused ? 'Play promotions' : 'Pause promotions';
+  }
+  rot.addEventListener('click', function(){ userPaused = !userPaused; sync(); });
+  document.getElementById('prev').addEventListener('click', function(){ show(i - 1); });
+  document.getElementById('next').addEventListener('click', function(){ show(i + 1); });
+  car.addEventListener('focusin', function(){ focusPause = true; sync(); });
+  car.addEventListener('focusout', function(e){ if (!car.contains(e.relatedTarget)) { focusPause = false; sync(); } });
+  car.addEventListener('mouseenter', function(){ hoverPause = true; sync(); });
+  car.addEventListener('mouseleave', function(){ hoverPause = false; sync(); });
+  sync();
+  /* Cart: real buttons + a status message (SC 4.1.3). */
+  var count = 0;
+  [].forEach.call(document.querySelectorAll('.btn[data-product]'), function(b){
+    b.addEventListener('click', function(){
+      count++;
+      document.getElementById('cart-count').textContent = '(' + count + (count === 1 ? ' item)' : ' items)');
+      document.getElementById('cart-status').textContent = b.getAttribute('data-product') + ' added to cart. Cart now has ' + count + (count === 1 ? ' item.' : ' items.');
+    });
+  });
+  /* Form: errors in text, linked with aria-describedby, aria-invalid, focus to first error. */
+  function setErr(el, msg){
+    var err = document.getElementById(el.id + '-err');
+    if (msg) { err.innerHTML = '<span aria-hidden="true">⚠<\/span><span><strong>Error:<\/strong> ' + msg + '<\/span>'; err.hidden = false; el.setAttribute('aria-invalid', 'true'); el.setAttribute('aria-describedby', err.id); }
+    else { err.hidden = true; err.textContent = ''; el.removeAttribute('aria-invalid'); el.removeAttribute('aria-describedby'); }
+  }
+  document.getElementById('contact').addEventListener('submit', function(e){
+    e.preventDefault();
+    var n = document.getElementById('c-name'), m = document.getElementById('c-email'), t = document.getElementById('c-msg');
+    setErr(n, n.value.trim() ? '' : 'Enter your name.');
+    setErr(m, !m.value.trim() ? 'Enter your email address.' : (/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(m.value.trim()) ? '' : 'Enter an email address like name@example.com.'));
+    setErr(t, t.value.trim() ? '' : 'Enter a message.');
+    var first = document.querySelector('#contact [aria-invalid="true"]');
+    var status = document.getElementById('form-status');
+    if (first) { status.textContent = ''; first.focus(); }
+    else { status.textContent = 'Thanks! Your message was sent. We reply within two working days.'; e.target.reset(); }
+  });
+  document.getElementById('nl-form').addEventListener('submit', function(e){
+    e.preventDefault();
+    var el = document.getElementById('nl-email'), s = document.getElementById('nl-status');
+    s.textContent = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(el.value.trim()) ? 'You are subscribed. Check your inbox to confirm.' : 'Enter a valid email address, like name@example.com, to subscribe.';
+  });
+})();
+<\/script>
+</body>
+</html>`;
+
+/* Styles injected into each sample frame by the lab tools (never part of the sample itself). */
+const LAB_CSS = `
+.lab-text-spacing, .lab-text-spacing * { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; }
+.lab-text-spacing p { margin-bottom: 2em !important; }
+[data-lab-clipped] { outline: 3px dashed #c2185b !important; outline-offset: -3px !important; }
+.lab-show-issues [data-issue] { outline: 2px dashed #b00020 !important; outline-offset: 1px; position: relative; }
+.lab-show-issues [data-issue]::after { content: "#" attr(data-issue); position: absolute; top: 0; left: 0; z-index: 50;
+  background: #b00020; color: #fff; font: 700 12px/1.3 Arial, sans-serif; padding: 1px 4px; letter-spacing: 0 !important; word-spacing: 0 !important; }
+`;
+
+/* =======================================================================
+   15. STAGES — a viewer holding the Before and After frames, plus the visual test tools.
+   Page zoom is emulated the way browser zoom works: the frame's viewport gets narrower in
+   CSS px (width / zoom) and is then scaled up visually, so layout and reflow respond.
+   ======================================================================= */
+const stages = {};
+function createStage(root, version2view) {
+  const st = { root, frames: {}, s: { view: version2view, zoom: 1, zoomMode: 'page', reflow: false, spacing: false, sim: 'none', markers: false }, onChecks: null };
+  ['before', 'after'].forEach(v => {
+    const col = $('[data-version="' + v + '"]', root);
+    const f = { version: v, col, box: $('.frame-box', col), sizer: $('.frame-sizer', col), iframe: $('iframe', col), info: $('.doc-info', col), doc: null, win: null, page: null };
+    st.frames[v] = f;
+    f.iframe.addEventListener('load', () => onFrameLoad(st, f));
+    f.iframe.srcdoc = v === 'before' ? BEFORE_HTML : AFTER_HTML;
+    new ResizeObserver(() => layoutFrame(st, f)).observe(f.box);
+  });
+  setView(st, version2view);
+  return st;
+}
+function setView(st, view) {
+  st.s.view = view;
+  st.frames.before.col.hidden = view === 'after';
+  st.frames.after.col.hidden = view === 'before';
+  st.root.classList.toggle('view-both', view === 'both');
+  Object.values(st.frames).forEach(f => layoutFrame(st, f));
+  Lens.updateVisibility();
+}
+function onFrameLoad(st, f) {
+  f.doc = f.iframe.contentDocument; f.win = f.iframe.contentWindow;
+  if (!f.doc || !f.doc.body) return;
+  const style = f.doc.createElement('style'); style.setAttribute('data-lab', ''); style.textContent = LAB_CSS;
+  f.doc.head.appendChild(style);
+  f.page = $('.page', f.doc);
+  f.fsStored = false;
+  // Document info read live from the frame (teaches how to detect issues 1 and 2).
+  const lang = f.doc.documentElement.getAttribute('lang');
+  f.info.innerHTML = '';
+  const mk = (label, value, ok) => { const s = document.createElement('span'); s.innerHTML = label + ': <code></code> <span class="badge ' + (ok ? 'pass' : 'fail') + '"><span class="icon" aria-hidden="true">' + (ok ? '✓' : '✗') + '</span>' + (ok ? 'OK' : 'Problem') + '</span>'; s.querySelector('code').textContent = value; return s; };
+  f.info.append(mk('&lt;html lang&gt;', lang === null ? '(missing)' : '"' + lang + '"', !!lang), mk('&lt;title&gt;', '"' + f.doc.title + '"', f.doc.title && f.doc.title !== 'Untitled'));
+  // Re-layout when the page's content height changes (carousel, error messages, spacing tests).
+  new f.win.ResizeObserver(() => { layoutFrame(st, f); scheduleChecks(st); }).observe(f.page);
+  new f.win.MutationObserver((muts) => {
+    if (muts.every(m => m.type === 'attributes' && /^data-lab/.test(m.attributeName))) return;
+    scheduleChecks(st);
+    if (Lens.isTarget(st, f)) Lens.scheduleRefresh();
+  }).observe(f.page, { subtree: true, childList: true, attributes: true, characterData: true });
+  if (st === stages.m2) Lens.bindFrame(st, f);
+  applySettings(st, f);
+}
+function applySettings(st, f) {
+  if (!f.page) return;
+  f.page.classList.toggle('lab-text-spacing', st.s.spacing);
+  f.page.classList.toggle('lab-show-issues', st.s.markers && f.version === 'before');
+  scaleText(f, st.s.zoomMode === 'text' ? st.s.zoom : 1);
+  f.iframe.style.filter = st.s.sim === 'none' ? '' : 'url(#sim-' + st.s.sim + ')';
+  layoutFrame(st, f);
+  scheduleChecks(st);
+  if (Lens.isTarget(st, f)) Lens.scheduleRefresh();
+}
+/* Text-only zoom: scales every element's computed font-size, like a browser's "zoom text only".
+   Original sizes are stored first so repeated changes never compound. */
+function scaleText(f, factor) {
+  const els = [f.page, ...$$('*', f.page)];
+  if (!f.fsStored) { els.forEach(el => { el.dataset.labFs = parseFloat(f.win.getComputedStyle(el).fontSize); }); f.fsStored = true; }
+  els.forEach(el => {
+    if (!el.dataset.labFs) return;
+    el.style.fontSize = factor === 1 ? '' : (parseFloat(el.dataset.labFs) * factor) + 'px';
+  });
+}
+function layoutFrame(st, f) {
+  if (!f.box) return;
+  const z = st.s.zoomMode === 'page' ? st.s.zoom : 1;
+  const boxW = f.box.clientWidth || 600;
+  // WHY a 320 CSS px floor: SC 1.4.10 is defined at 320 CSS px (1280px window at 400%). Narrower than that,
+  // the viewer itself scrolls instead of the page being squeezed below what WCAG requires.
+  const vw = st.s.reflow ? 320 : Math.max(320, Math.floor(boxW / z));
+  f.iframe.style.width = vw + 'px';
+  let h = 600;
+  if (f.page && f.doc) {
+    const hScroll = f.doc.documentElement.scrollWidth > f.doc.documentElement.clientWidth + 1;
+    h = Math.ceil(f.page.getBoundingClientRect().height) + (hScroll ? 18 : 0);
+  }
+  f.iframe.style.height = h + 'px';
+  f.iframe.style.transform = z === 1 ? '' : 'scale(' + z + ')';
+  f.sizer.style.width = (vw * z) + 'px';
+  f.sizer.style.height = (h * z) + 'px';
+  // WHY: if the viewer itself must scroll sideways, keyboard users need to be able to focus it.
+  const over = f.box.scrollWidth > f.box.clientWidth + 1;
+  if (over) { f.box.tabIndex = 0; f.box.setAttribute('role', 'region'); f.box.setAttribute('aria-label', f.version + ' sample viewer, scrollable'); }
+  else { f.box.removeAttribute('tabindex'); f.box.removeAttribute('role'); f.box.removeAttribute('aria-label'); }
+  if (Lens.isTarget(st, f)) Lens.position();
+}
+/* Checks: horizontal scrolling (SC 1.4.10) and clipped / overflowing content (1.4.4, 1.4.12). */
+function findClipped(f) {
+  const out = [];
+  $$('*', f.page).forEach(el => {
+    if (el.matches('.visually-hidden, .skip, script, style, img, svg, svg *, input, textarea, select, br')) return;
+    const cs = f.win.getComputedStyle(el);
+    if (cs.display === 'none' || cs.display === 'inline') return;
+    const ov = cs.overflowX + ' ' + cs.overflowY;
+    if (/auto|scroll/.test(ov)) return; // scrollable on purpose (e.g. the data-table wrapper)
+    if (el.clientWidth <= 2 || el.clientHeight <= 2) return;
+    const overY = el.scrollHeight > el.clientHeight + 1, overX = el.scrollWidth > el.clientWidth + 1;
+    if (overX || overY) out.push({ el, kind: /hidden|clip/.test(ov) ? 'clipped' : 'overflowing' });
+  });
+  return out;
+}
+function runChecks(st) {
+  const res = {};
+  Object.values(st.frames).forEach(f => {
+    if (!f.page) return;
+    $$('[data-lab-clipped]', f.page).forEach(el => el.removeAttribute('data-lab-clipped'));
+    const de = f.doc.documentElement;
+    const hScroll = de.scrollWidth > de.clientWidth + 1;
+    const clipped = findClipped(f);
+    clipped.forEach(c => c.el.setAttribute('data-lab-clipped', c.kind));
+    res[f.version] = { hScroll, clipped, vw: parseFloat(f.iframe.style.width) };
+  });
+  if (st.onChecks) st.onChecks(res);
+}
+function scheduleChecks(st) { clearTimeout(st._ct); st._ct = setTimeout(() => runChecks(st), 250); }
+
+/* =======================================================================
+   16. LENS MAGNIFIER — clones the target page into a shadow root and scales it.
+   The lens element is aria-hidden and inert: it is a purely visual aid.
+   ======================================================================= */
+const Lens = (() => {
+  let on = false, mag = 2, target = 'before', px = 160, py = 120, el = null, inner = null, shadow = null, rt = 0;
+  const pad = $('#lens-pad'), posOut = $('#lens-pos');
+  const R = () => (el ? el.offsetWidth / 2 : 96);
+  function frame() { const st = stages.m2; return st ? st.frames[target] : null; }
+  function ensure() {
+    if (el) return;
+    el = document.createElement('div');
+    el.className = 'lens'; el.setAttribute('aria-hidden', 'true'); el.inert = true; el.hidden = true;
+    shadow = el.attachShadow({ mode: 'open' });
+    document.body.appendChild(el);
+  }
+  function refresh() {
+    rt = 0;
+    const f = frame();
+    if (!on || !el || !f || !f.page) return;
+    shadow.innerHTML = '';
+    $$('style', f.doc).forEach(s => shadow.appendChild(s.cloneNode(true)));
+    inner = document.createElement('div');
+    inner.style.cssText = 'position:absolute;left:0;top:0;transform-origin:0 0;background:#fff;';
+    inner.appendChild(f.page.cloneNode(true));
+    shadow.appendChild(inner);
+    el.style.filter = f.iframe.style.filter;
+    position();
+  }
+  function scheduleRefresh() { if (on && !rt) rt = setTimeout(refresh, 120); }
+  function visible() {
+    const f = frame();
+    return on && f && !f.col.hidden && $('#m2').hidden === false;
+  }
+  function updateVisibility() {
+    if (!el) return;
+    el.hidden = !visible();
+    if (!el.hidden) position();
+  }
+  function position() {
+    const f = frame();
+    if (!el || !inner || !visible() || !f.doc) return;
+    const st = stages.m2;
+    const z = st.s.zoomMode === 'page' ? st.s.zoom : 1;
+    const maxX = f.doc.documentElement.scrollWidth, maxY = f.page.getBoundingClientRect().height;
+    px = Math.max(0, Math.min(px, maxX)); py = Math.max(0, Math.min(py, maxY));
+    const rect = f.iframe.getBoundingClientRect();
+    const cx = rect.left + (px - f.win.scrollX) * z, cy = rect.top + (py - f.win.scrollY) * z;
+    const r = R();
+    el.style.left = (cx - r) + 'px'; el.style.top = (cy - r) + 'px';
+    const S = z * mag;
+    inner.style.width = parseFloat(f.iframe.style.width) + 'px';
+    inner.style.transform = 'translate(' + (r - px * S) + 'px,' + (r - py * S) + 'px) scale(' + S + ')';
+    posOut.textContent = 'Lens: ' + mag + '× at x ' + Math.round(px) + ', y ' + Math.round(py) + ' (' + target + ' page)';
+  }
+  function setTarget(v) { if (v !== target) { target = v; $('#lens-target').value = v; refresh(); updateVisibility(); } }
+  function bindFrame(st, f) {
+    f.doc.addEventListener('mousemove', (e) => { if (!on) return; setTarget(f.version); px = e.clientX + f.win.scrollX; py = e.clientY + f.win.scrollY; requestAnimationFrame(position); });
+    // Follow keyboard focus inside the sample page.
+    f.doc.addEventListener('focusin', (e) => {
+      if (!on) return; setTarget(f.version);
+      const r = e.target.getBoundingClientRect();
+      px = r.left + f.win.scrollX + Math.min(r.width / 2, 120); py = r.top + f.win.scrollY + r.height / 2; position();
+    });
+    f.win.addEventListener('scroll', position);
+  }
+  $('#lens-toggle').addEventListener('change', (e) => {
+    on = e.target.checked;
+    $('#lens-controls').hidden = !on;
+    ensure();
+    if (on) {
+      // Default to whichever page is visible.
+      const st = stages.m2; if (st.s.view !== 'both') setTarget(st.s.view);
+      refresh();
+    }
+    updateVisibility();
+    announce(on ? 'Lens magnifier on.' : 'Lens magnifier off.');
+  });
+  $('#lens-mag').addEventListener('change', (e) => { mag = parseFloat(e.target.value); position(); });
+  $('#lens-target').addEventListener('change', (e) => setTarget(e.target.value));
+  pad.addEventListener('keydown', (e) => {
+    const step = e.shiftKey ? 64 : 16, mags = [1.5, 2, 3, 4, 6];
+    switch (e.key) {
+      case 'ArrowLeft': px -= step; break;
+      case 'ArrowRight': px += step; break;
+      case 'ArrowUp': py -= step; break;
+      case 'ArrowDown': py += step; break;
+      case '+': case '=': case 'Add': mag = mags[Math.min(mags.length - 1, mags.indexOf(mag) + 1)]; $('#lens-mag').value = String(mag); announce('Magnification ' + mag + ' times'); break;
+      case '-': case '_': case 'Subtract': mag = mags[Math.max(0, mags.indexOf(mag) - 1)]; $('#lens-mag').value = String(mag); announce('Magnification ' + mag + ' times'); break;
+      default: return;
+    }
+    e.preventDefault();
+    position();
+    // Keep the lens on screen while moving it with the keyboard.
+    if (el && !el.hidden) { const r = el.getBoundingClientRect(); if (r.bottom > innerHeight) scrollBy(0, r.bottom - innerHeight + 16); else if (r.top < 0) scrollBy(0, r.top - 16); }
+  });
+  window.addEventListener('scroll', () => on && position(), { passive: true });
+  window.addEventListener('resize', () => on && position());
+  return {
+    isTarget: (st, f) => on && st === stages.m2 && f.version === target,
+    scheduleRefresh, position, updateVisibility, bindFrame,
+    reset() { if (on) { $('#lens-toggle').checked = false; $('#lens-toggle').dispatchEvent(new Event('change')); } },
+  };
+})();
+
+/* ---------- Module 2 stage + controls ---------- */
+stages.m2 = createStage($('#stage-m2'), 'both');
+stages.m2.onChecks = (res) => {
+  const st = stages.m2, s = st.s;
+  const parts = [];
+  const desc = [];
+  if (s.zoom !== 1) desc.push((s.zoom * 100) + '% ' + (s.zoomMode === 'page' ? 'page zoom' : 'text-only zoom'));
+  if (s.reflow) desc.push('320 px viewport');
+  const vwNow = res.before ? res.before.vw : (res.after ? res.after.vw : null);
+  if (s.spacing) desc.push('text spacing');
+  if (s.sim !== 'none') desc.push(s.sim + ' simulation');
+  ['before', 'after'].forEach(v => {
+    const r = res[v]; if (!r || st.frames[v].col.hidden) return;
+    const label = v === 'before' ? 'Before' : 'After';
+    const hs = r.hScroll ? 'horizontal scrolling present' : 'no horizontal scrolling';
+    const c = r.clipped.length ? r.clipped.length + ' element' + (r.clipped.length > 1 ? 's' : '') + ' clipped or overflowing (pink dashed outline)' : 'no clipped content';
+    parts.push(label + ': ' + hs + '; ' + c + '.');
+  });
+  const text = 'Active tests: ' + (desc.length ? desc.join(', ') : 'none (100%, normal spacing)') + '. Emulated viewport: ' + vwNow + ' CSS px wide. ' + parts.join(' ');
+  const box = $('#vt-status');
+  // WHY compare first: rewriting identical text can make some screen readers repeat it.
+  if (box.textContent !== text) box.textContent = text;
+};
+$$('input[name="m2-view"]').forEach(r => r.addEventListener('change', () => { setView(stages.m2, r.value); scheduleChecks(stages.m2); }));
+function m2Apply() { Object.values(stages.m2.frames).forEach(f => applySettings(stages.m2, f)); }
+$('#sim-select').addEventListener('change', (e) => { stages.m2.s.sim = e.target.value; m2Apply(); });
+$('#zoom-range').addEventListener('input', (e) => {
+  const v = Number(e.target.value);
+  $('#zoom-out').textContent = v + '%';
+  e.target.setAttribute('aria-valuetext', v + ' percent');
+  stages.m2.s.zoom = v / 100; m2Apply();
+});
+$$('input[name="zoom-mode"]').forEach(r => r.addEventListener('change', () => { stages.m2.s.zoomMode = r.value; m2Apply(); }));
+$('#reflow-toggle').addEventListener('change', (e) => { stages.m2.s.reflow = e.target.checked; m2Apply(); });
+$('#spacing-toggle').addEventListener('change', (e) => { stages.m2.s.spacing = e.target.checked; m2Apply(); });
+$('#tools-reset').addEventListener('click', () => {
+  Object.assign(stages.m2.s, { zoom: 1, zoomMode: 'page', reflow: false, spacing: false, sim: 'none' });
+  $('#zoom-range').value = 100; $('#zoom-out').textContent = '100%'; $('#zoom-range').setAttribute('aria-valuetext', '100 percent');
+  $('input[name="zoom-mode"][value="page"]').checked = true;
+  $('#reflow-toggle').checked = false; $('#spacing-toggle').checked = false; $('#sim-select').value = 'none';
+  Lens.reset();
+  m2Apply();
+});
+
+/* ---------- Module 3 stage ---------- */
+stages.m3 = createStage($('#stage-m3'), 'before');
+$$('input[name="m3-view"]').forEach(r => r.addEventListener('change', () => setView(stages.m3, r.value)));
+$('#markers-toggle').addEventListener('change', (e) => { stages.m3.s.markers = e.target.checked; Object.values(stages.m3.frames).forEach(f => applySettings(stages.m3, f)); });
+
+/* =======================================================================
+   17. PAGE SCANNER — computed colors of every text node's element.
+   ======================================================================= */
+function effectiveBackground(el, win) {
+  const layers = []; let n = el, image = false;
+  while (n && n.nodeType === 1) {
+    const cs = win.getComputedStyle(n);
+    if (cs.backgroundImage && cs.backgroundImage !== 'none') image = true;
+    const c = parseCssColor(cs.backgroundColor);
+    if (c && c.a > 0) { layers.push(c); if (c.a >= 1) break; }
+    n = n.parentElement;
+  }
+  let base = [255, 255, 255]; // the frame's canvas is white
+  for (let i = layers.length - 1; i >= 0; i--) base = blend(layers[i].rgb, layers[i].a, base);
+  return { rgb: base, image };
+}
+function isRendered(el, win) {
+  for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+    if (n.hidden) return false;
+    const cs = win.getComputedStyle(n);
+    if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+    if (n.classList.contains('visually-hidden')) return false;
+  }
+  return true;
+}
+function describeNode(el) {
+  let s = '<' + el.tagName.toLowerCase();
+  if (el.id) s += ' id="' + el.id + '"';
+  else if (el.classList.length) s += ' class="' + Array.from(el.classList).filter(c => !c.startsWith('lab-')).join(' ') + '"';
+  return s + '>';
+}
+function scanFrame(f) {
+  const fails = [];
+  const doc = f.doc, win = f.win;
+  const seen = new Set();
+  const walker = doc.createTreeWalker(f.page, NodeFilter.SHOW_TEXT);
+  let t;
+  while ((t = walker.nextNode())) {
+    if (!t.nodeValue.trim()) continue;
+    const el = t.parentElement;
+    if (!el || seen.has(el) || el.closest('script, style, option')) continue;
+    seen.add(el);
+    if (!isRendered(el, win)) continue;
+    const cs = win.getComputedStyle(el);
+    const fgc = parseCssColor(cs.color); if (!fgc) continue;
+    const bg = effectiveBackground(el, win);
+    const fg = fgc.a < 1 ? blend(fgc.rgb, fgc.a, bg.rgb) : fgc.rgb;
+    const size = parseFloat(cs.fontSize), weight = parseInt(cs.fontWeight, 10) || 400;
+    // Large text: >= 24px regular, or >= 18.66px (14pt) bold.
+    const large = size >= 24 || (size >= 18.66 && weight >= 700);
+    const need = large ? 3 : 4.5;
+    const r = contrast(fg, bg.rgb);
+    if (r < need) {
+      const sug = suggestColor(fg.map(Math.round), bg.rgb.map(Math.round), need);
+      fails.push({ el: describeNode(el), sample: t.nodeValue.trim().slice(0, 40), fg, bg: bg.rgb, ratio: r, need, sc: '1.4.3' + (large ? ' (large text)' : ''), fix: sug ? 'Text ' + toHex(sug.rgb) : 'Change background', image: bg.image });
+    }
+  }
+  // Non-text contrast (SC 1.4.11): form-field borders against the surrounding background.
+  $$('input, textarea, select', f.page).forEach(el => {
+    if (!isRendered(el, win)) return;
+    const cs = win.getComputedStyle(el);
+    if (parseFloat(cs.borderTopWidth) <= 0 || cs.borderTopStyle === 'none') return;
+    const border = parseCssColor(cs.borderTopColor); if (!border) return;
+    const around = effectiveBackground(el.parentElement, win).rgb;
+    const r = contrast(border.rgb, around);
+    if (r < 3) {
+      const sug = suggestColor(border.rgb, around, 3);
+      fails.push({ el: describeNode(el), sample: 'field border' + (el.placeholder ? ' (' + el.placeholder + ')' : ''), fg: border.rgb, bg: around, ratio: r, need: 3, sc: '1.4.11 (input border)', fix: sug ? 'Border ' + toHex(sug.rgb) : 'Change background' });
+    }
+  });
+  return fails;
+}
+$('#scan-run').addEventListener('click', () => {
+  const st = stages.m3;
+  const summary = $('#scan-summary'), tbody = $('#scan-table tbody');
+  if (!st.frames.before.page || !st.frames.after.page) { summary.textContent = 'The sample pages are still loading. Try again in a moment.'; return; }
+  const results = { before: scanFrame(st.frames.before), after: scanFrame(st.frames.after) };
+  tbody.innerHTML = '';
+  ['before', 'after'].forEach(v => results[v].forEach(row => {
+    const tr = document.createElement('tr');
+    const fgHex = toHex(row.fg), bgHex = toHex(row.bg);
+    tr.innerHTML = '<td>' + (v === 'before' ? 'Before' : 'After') + '</td>' +
+      '<td><code></code><br><span class="hint"></span></td>' +
+      '<td><span class="sw" aria-hidden="true" style="background:' + fgHex + '"></span>' + fgHex + ' / <span class="sw" aria-hidden="true" style="background:' + bgHex + '"></span>' + bgHex + (row.image ? ' <span class="badge warn">background image: check manually</span>' : '') + '</td>' +
+      '<td><span class="badge fail"><span class="icon" aria-hidden="true">✗</span>' + fmtRatio(row.ratio) + ':1</span></td>' +
+      '<td>' + row.need + ':1 (SC ' + esc(row.sc) + ')</td><td></td>';
+    tr.children[1].querySelector('code').textContent = row.el;
+    tr.children[1].querySelector('.hint').textContent = '“' + row.sample + '”';
+    tr.children[5].textContent = row.fix;
+    tbody.appendChild(tr);
+  }));
+  $('#scan-wrap').hidden = !(results.before.length + results.after.length);
+  summary.textContent = 'Scan complete. Before page: ' + results.before.length + ' failing element' + (results.before.length === 1 ? '' : 's') + '. After page: ' + results.after.length + ' failing element' + (results.after.length === 1 ? '' : 's') + '. The scanner checks colors only; it does not check text over images, opacity or pseudo-elements.';
+});
+
+/* =======================================================================
+   18. ISSUE TRACKER (Module 3) — real WCAG 2.1 success criteria only.
+   ======================================================================= */
+const ISSUES = [
+  { t: 'Page language is missing', sc: [['3.1.1', 'Language of Page', 'A']],
+    d: 'The <html> element has no lang attribute.', u: 'Screen reader users (wrong pronunciation rules), users of translation tools and braille displays.',
+    how: 'Check the document info line above the frame, or run document.documentElement.lang in DevTools. axe rule: html-has-lang.',
+    fix: 'Add the correct language code to the html element.', b: '<html>', a: '<html lang="en">' },
+  { t: 'Page title is not descriptive', sc: [['2.4.2', 'Page Titled', 'A']],
+    d: 'The page is titled “Untitled”.', u: 'Screen reader users (the title is announced first), users with many tabs, people with cognitive disabilities.',
+    how: 'Read the browser tab or the document info line; screen readers announce it when the page loads.',
+    fix: 'Use a unique title: page topic first, then the site name.', b: '<title>Untitled</title>', a: '<title>Trail gear and outdoor equipment – Kestrel Outfitters</title>' },
+  { t: 'No way to bypass repeated blocks', sc: [['2.4.1', 'Bypass Blocks', 'A'], ['1.3.1', 'Info and Relationships', 'A']],
+    d: 'There is no skip link and no landmarks (header, nav, main, footer); everything is a <div>.', u: 'Keyboard users (many Tab presses on every page), screen reader users navigating by landmark.',
+    how: 'Press Tab on load: no skip link appears. NVDA D key or VoiceOver rotor “Landmarks” finds nothing.',
+    fix: 'Add a skip link as the first focusable element and use landmark elements.', b: '<div class="topbar">…</div>\n<div class="hero">…</div>', a: '<a class="skip" href="#main">Skip to main content</a>\n<header>…<nav aria-label="Main">…</nav></header>\n<main id="main" tabindex="-1">…</main>\n<footer>…</footer>' },
+  { t: 'Informative images have no alt text', sc: [['1.1.1', 'Non-text Content', 'A']],
+    d: 'The logo (which contains the company name as an image) and the product photos have no alt attribute.', u: 'Blind and low-vision screen reader users; users with images turned off.',
+    how: 'Inspect each <img>: missing alt. Screen readers may read the file name or a long data URI. axe rule: image-alt.',
+    fix: 'Write alt text that conveys the purpose. A linked logo describes the link destination.', b: '<img src="logo.svg">\n<img src="tent.svg">', a: '<a href="/"><img src="logo.svg" alt="Kestrel Outfitters home"></a>\n<img src="tent.svg" alt="Green two-person dome tent pitched on grass">' },
+  { t: 'Decorative image exposed to assistive technology', sc: [['1.1.1', 'Non-text Content', 'A']],
+    d: 'The wavy divider is pure decoration but has no alt attribute, so it is announced as an unlabeled image.', u: 'Screen reader users hear noise (often the file name).',
+    how: 'Browse with a screen reader; check that decorative <img> elements have alt="".',
+    fix: 'Give decorative images an empty alt (or use CSS backgrounds). Hide decorative inline SVG with aria-hidden="true".', b: '<img class="divider" src="divider.svg">', a: '<img class="divider" src="divider.svg" alt="">' },
+  { t: 'Icon-only buttons have no accessible name', sc: [['4.1.2', 'Name, Role, Value', 'A'], ['1.1.1', 'Non-text Content', 'A']],
+    d: 'The cart button and the carousel previous/next buttons contain only an SVG icon and no text.', u: 'Screen reader users hear only “button”; speech-input users cannot say a name to activate it.',
+    how: 'Tab to the buttons with a screen reader, or check the Accessibility pane in DevTools: name is empty. axe rule: button-name.',
+    fix: 'Add visible text, or an aria-label, and hide the SVG from assistive technology.', b: '<button class="icon-btn"><svg>…</svg></button>', a: '<button type="button" class="icon-btn" aria-label="Next promotion">\n  <svg aria-hidden="true" focusable="false">…</svg>\n</button>' },
+  { t: 'Clickable <div>s are not keyboard accessible', sc: [['2.1.1', 'Keyboard', 'A'], ['4.1.2', 'Name, Role, Value', 'A']],
+    d: '“Add to cart” is a <div> with a click handler: no role, not focusable, no Enter/Space support.', u: 'Keyboard-only users, switch users, screen reader users (it is read as plain text).',
+    how: 'Try to Tab to “Add to cart”: focus skips it. Screen readers do not announce a button.',
+    fix: 'Use a native <button>. It is focusable, has the button role, and fires click on Enter and Space.', b: '<div class="btn" onclick="add()">Add to cart</div>', a: '<button type="button" class="btn"\n  aria-describedby="prod-0">Add to cart</button>' },
+  { t: 'Positive tabindex and illogical focus order', sc: [['2.4.3', 'Focus Order', 'A']],
+    d: 'Navigation links use tabindex="3", "1", "2", so focus goes About → Contact → Shop before anything else. Product cards are reversed visually with flex-direction: row-reverse, so focus moves right to left.', u: 'Keyboard users, screen magnifier users following focus, people with cognitive disabilities.',
+    how: 'Tab through the page and compare focus with the visual order. Search the code for tabindex values above 0 and CSS order or row-reverse.',
+    fix: 'Remove positive tabindex values; make the DOM order match the visual order.', b: '<a href="#" tabindex="3">Shop</a>\n<a href="#" tabindex="1">About</a>\n.cards { flex-direction: row-reverse; }', a: '<a href="#">Shop</a>\n<a href="#">About</a>\n.cards { display: grid; } /* DOM order = visual order */' },
+  { t: 'No visible focus indicator', sc: [['2.4.7', 'Focus Visible', 'AA']],
+    d: 'A global *:focus { outline: none } removes every focus ring without a replacement.', u: 'Sighted keyboard users, switch users, people with attention or memory impairments.',
+    how: 'Tab through the page: you cannot see where focus is. Search the CSS for outline: none or outline: 0.',
+    fix: 'Never remove outlines without replacing them; use :focus-visible with a high-contrast ring.', b: '*:focus { outline: none; }', a: ':focus-visible {\n  outline: 3px solid #1a5fb4;\n  outline-offset: 2px;\n  box-shadow: 0 0 0 2px #fff;\n}' },
+  { t: 'Low-contrast text', sc: [['1.4.3', 'Contrast (Minimum)', 'AA']],
+    d: 'Navigation links, the hero subtitle, product descriptions, the promo text, white button text on light green and the footer all fall below 4.5:1.', u: 'Low-vision users, older users, anyone on a bright screen or in sunlight, some color-blind users.',
+    how: 'Run the Page scanner in Module 2, or check pairs in the Contrast checker.',
+    fix: 'Darken text (or the background) until each pair reaches 4.5:1 (3:1 for large text).', b: '.hero p { color: #9aa59e; }      /* 2.6:1 */\n.card .desc { color: #a0a0a0; } /* 2.5:1 */', a: '.hero p { color: #3d4a43; }      /* 8.9:1 */\n.card p { color: #444d48; }      /* 8.8:1 */' },
+  { t: 'Low-contrast input borders', sc: [['1.4.11', 'Non-text Contrast', 'AA']],
+    d: 'Form fields have a #e3e3e3 border on white (about 1.3:1), so the fields are almost invisible.', u: 'Low-vision users who need to find where to click or type.',
+    how: 'The Page scanner checks field borders; or pick the border color in the Contrast checker against the background.',
+    fix: 'Field boundaries that identify the control need at least 3:1 against adjacent colors.', b: 'input { border: 1px solid #e3e3e3; }', a: 'input { border: 1px solid #6b7c74; } /* 4.6:1 on white */' },
+  { t: 'Non-descriptive link text', sc: [['2.4.4', 'Link Purpose (In Context)', 'A']],
+    d: 'Links say only “Click here”, both in the product cards and in the footer.', u: 'Screen reader users scanning a links list (every link reads “Click here”), speech-input users, people with cognitive disabilities.',
+    how: 'Open the NVDA elements list (NVDA+F7) or VoiceOver rotor → Links. axe cannot reliably judge this; it needs a human.',
+    fix: 'Make the link text describe its destination.', b: 'For our returns policy <a href="#">click here</a>.', a: 'Read our <a href="#">returns and refunds policy</a>.' },
+  { t: 'Fake headings and skipped heading level', sc: [['1.3.1', 'Info and Relationships', 'A']],
+    d: '“Trail comparison” and “Contact us” are bold <div>s, not headings. “Featured products” is an <h4> directly after the <h1>. (Skipping levels is best practice rather than a strict failure; the fake headings are the 1.3.1 failure.)', u: 'Screen reader users who navigate by headings (the most common strategy).',
+    how: 'Use the H key (NVDA/JAWS) or the VoiceOver rotor to list headings; compare with what looks like a heading.',
+    fix: 'Mark visual headings as real headings, in a logical order (h1 → h2 → h3).', b: '<h4 class="section-title">Featured products</h4>\n<div class="section-title">Contact us</div>', a: '<h2 id="featured-title">Featured products</h2>\n<h2 id="contact-title">Contact us</h2>' },
+  { t: 'Missing form labels (placeholder only)', sc: [['3.3.2', 'Labels or Instructions', 'A'], ['1.3.1', 'Info and Relationships', 'A'], ['4.1.2', 'Name, Role, Value', 'A']],
+    d: 'Contact fields use placeholder text instead of labels. The placeholder disappears when typing and has low contrast.', u: 'Screen reader users (inconsistent naming), people with memory or cognitive impairments, low-vision users.',
+    how: 'Click into a field and type: the “label” disappears. Check each field for a <label for>. axe rule: label.',
+    fix: 'Use a visible <label> associated with the field; mark required fields in text.', b: '<input id="c-name" placeholder="Name">', a: '<label for="c-name">Name <span class="req">(required)</span></label>\n<input id="c-name" autocomplete="name" required>' },
+  { t: 'Errors shown by color only', sc: [['1.4.1', 'Use of Color', 'A'], ['3.3.1', 'Error Identification', 'A']],
+    d: 'When the form is invalid, fields only get a red border. No text explains what is wrong.', u: 'Color-blind users, screen reader users (nothing is announced), people with cognitive disabilities.',
+    how: 'Submit the empty form. Turn on the achromatopsia simulation in Module 2: the errors vanish.',
+    fix: 'Describe each error in text, link it with aria-describedby, set aria-invalid, and move focus to the first error.', b: 'input.invalid { border-color: #e53935; }', a: '<input id="c-email" aria-invalid="true" aria-describedby="c-email-err">\n<p id="c-email-err" class="error">\n  <span aria-hidden="true">⚠</span>\n  <strong>Error:</strong> Enter an email address like name@example.com.\n</p>' },
+  { t: 'Keyboard trap', sc: [['2.1.2', 'No Keyboard Trap', 'A']],
+    d: 'In the “Get trail news” box, a script catches Tab and Shift+Tab and keeps focus cycling between the field and the button. (The lab adds an Escape hatch so you are never stuck; a real trap has none.)', u: 'Keyboard-only users and switch users, who may have to reload the page.',
+    how: 'Tab into the newsletter field, then try to Tab out.',
+    fix: 'Do not intercept Tab except in a modal dialog that also closes with Esc and a visible button.', b: 'nl.addEventListener("keydown", e => {\n  if (e.key === "Tab") { e.preventDefault(); other.focus(); }\n});', a: '<!-- no Tab handling: native focus order -->\n<form id="nl-form">…</form>' },
+  { t: 'Auto-rotating carousel with no pause', sc: [['2.2.2', 'Pause, Stop, Hide', 'A']],
+    d: 'Promotions change every 3 seconds forever, with no pause control.', u: 'People with attention or reading difficulties, screen magnifier users, screen reader users.',
+    how: 'Watch the hero for more than 5 seconds; look for a pause/stop control.',
+    fix: 'Add a visible pause button (first in the carousel), pause on hover and focus, and do not auto-start for prefers-reduced-motion.', b: 'setInterval(next, 3000);', a: '<button type="button" id="rot">Pause promotions</button>\n<div id="slides" aria-live="off">…</div>\n/* aria-live="polite" while paused */' },
+  { t: 'Data table has no header cells', sc: [['1.3.1', 'Info and Relationships', 'A']],
+    d: 'Header cells are bold <td>s; there is no <caption>, <th> or scope.', u: 'Screen reader users cannot hear which column a value belongs to.',
+    how: 'Inspect the table: no <th>. Navigate cells with Ctrl+Alt+arrows in NVDA: no headers are announced.',
+    fix: 'Use <caption>, <th scope="col"> and <th scope="row">.', b: '<tr><td class="hd">Trail</td><td class="hd">Distance</td></tr>', a: '<caption>Distance, elevation gain and difficulty…</caption>\n<tr><th scope="col">Trail</th><th scope="col">Distance</th></tr>\n<tr><th scope="row">Cedar Loop</th><td>5 km</td></tr>' },
+  { t: 'Status messages are not announced', sc: [['4.1.3', 'Status Messages', 'AA']],
+    d: '“Added to cart” and “Message sent” are inserted into plain <div>s, so screen readers say nothing.', u: 'Blind screen reader users, and magnifier users looking elsewhere on the page.',
+    how: 'Use a screen reader and press Add to cart (with the mouse in the Before page): silence.',
+    fix: 'Put status text into a role="status" region that exists from page load.', b: '<div id="cart-msg"></div>', a: '<p role="status" id="cart-status"></p>' },
+  { t: 'Fixed pixel heights clip text at 200%', sc: [['1.4.4', 'Resize Text', 'AA']],
+    d: 'The hero (height: 170px) and product cards (height: 316px) use fixed pixel heights with overflow: hidden, so enlarged text is cut off.', u: 'Low-vision users who enlarge text.',
+    how: 'Module 2: choose “Text-only zoom” and 200%: the pink outlines show clipped boxes. Or use the browser’s text-only zoom.',
+    fix: 'Use rem units and let boxes grow: min-height instead of height, no overflow: hidden on text containers.', b: '.hero { height: 170px; overflow: hidden; }\n.card { height: 316px; overflow: hidden; }', a: '.hero { padding: 1.25rem 1rem; } /* height grows with content */\n.card { display: flex; flex-direction: column; }' },
+  { t: 'Fixed-width layout breaks reflow', sc: [['1.4.10', 'Reflow', 'AA']],
+    d: 'The page is 720px wide with a fixed-width table and form grid, so at 320 CSS px (or 400% zoom) users must scroll horizontally.', u: 'Low-vision users zooming to 400%, mobile users.',
+    how: 'Module 2: turn on the Reflow test, or set page zoom to 400%. The status reports horizontal scrolling.',
+    fix: 'Use fluid widths and wrapping layouts; let data tables scroll inside their own focusable region (2-D content is an allowed exception).', b: '.page { width: 720px; }\ntable { width: 696px; }', a: '.page { container-type: inline-size; }\n.cards { grid-template-columns: 1fr; }\n@container (min-width: 40rem) { .cards { grid-template-columns: repeat(3, 1fr); } }' },
+  { t: 'Content clipped when text spacing is increased', sc: [['1.4.12', 'Text Spacing', 'AA']],
+    d: 'The “Add to cart” control (width: 84px; white-space: nowrap; overflow: hidden) and the product descriptions (height: 54px) clip text when users apply their own spacing.', u: 'People with dyslexia or low vision who use custom stylesheets or extensions to space text out.',
+    how: 'Module 2: turn on the Text-spacing test and look for pink outlines.',
+    fix: 'Avoid fixed widths and heights on text containers; use padding and min-height, and allow wrapping.', b: '.btn { width: 84px; height: 32px; white-space: nowrap; overflow: hidden; }', a: '.btn { min-height: 2.75rem; padding: .5rem 1rem; }' },
+];
+(() => {
+  const list = $('#issue-list');
+  ISSUES.forEach((iss, idx) => {
+    const n = idx + 1;
+    const li = document.createElement('li');
+    li.className = 'issue';
+    li.innerHTML =
+      '<article aria-labelledby="iss-' + n + '-t">' +
+      '<h4 id="iss-' + n + '-t">#' + n + ' ' + esc(iss.t) + '</h4>' +
+      '<p class="sc-line"><strong>WCAG 2.1:</strong> ' + iss.sc.map(s => 'SC ' + s[0] + ' ' + esc(s[1]) + ' (Level ' + s[2] + ')').join('; ') + '</p>' +
+      '<div class="issue-checks" role="group" aria-labelledby="iss-' + n + '-t">' +
+        '<label class="choice"><input type="checkbox" data-kind="found" data-n="' + n + '"> Found</label>' +
+        '<label class="choice"><input type="checkbox" data-kind="fixed" data-n="' + n + '"> Fixed (verified in After)</label>' +
+      '</div>' +
+      '<details><summary>Details, detection and fix</summary>' +
+        '<dl><dt>Description</dt><dd></dd><dt>Affected users</dt><dd></dd><dt>How to detect</dt><dd></dd><dt>How to fix</dt><dd></dd></dl>' +
+        '<div class="code-pair"><figure><figcaption>Before</figcaption><pre><code></code></pre></figure><figure><figcaption>After</figcaption><pre><code></code></pre></figure></div>' +
+      '</details></article>';
+    const dds = $$('dd', li); dds[0].textContent = iss.d; dds[1].textContent = iss.u; dds[2].textContent = iss.how; dds[3].textContent = iss.fix;
+    const codes = $$('pre code', li); codes[0].textContent = iss.b; codes[1].textContent = iss.a;
+    list.appendChild(li);
+  });
+  const total = ISSUES.length, prog = $('#issue-progress'), text = $('#issue-progress-text');
+  prog.max = total;
+  function update() {
+    const found = $$('input[data-kind="found"]:checked', list).length;
+    const fixed = $$('input[data-kind="fixed"]:checked', list).length;
+    prog.value = found; prog.textContent = found + ' of ' + total;
+    text.textContent = found + ' of ' + total + ' found, ' + fixed + ' fixed.';
+    $$('.issue', list).forEach((li) => {
+      li.classList.toggle('is-found', $('input[data-kind="found"]', li).checked);
+      li.classList.toggle('is-fixed', $('input[data-kind="fixed"]', li).checked);
+    });
+  }
+  list.addEventListener('change', (e) => {
+    // Marking an issue fixed implies it was found.
+    if (e.target.dataset.kind === 'fixed' && e.target.checked) $('input[data-kind="found"][data-n="' + e.target.dataset.n + '"]', list).checked = true;
+    update();
+  });
+  $('#issues-expand').addEventListener('click', () => $$('details', list).forEach(d => d.open = true));
+  $('#issues-collapse').addEventListener('click', () => $$('details', list).forEach(d => d.open = false));
+  update();
+})();
+
+/* =======================================================================
+   19. WCAG 2.1 A/AA CHECKLIST + REPORT (Module 4)
+   ======================================================================= */
+const CHECKLIST = [
+  { p: 'Perceivable', items: [
+    ['1.1.1', 'Non-text Content', 'A', 'Images, icons and image buttons have text alternatives; decorative images are hidden (alt="").'],
+    ['1.2.1', 'Audio-only and Video-only (Prerecorded)', 'A', 'Prerecorded audio-only has a transcript; video-only has a transcript or audio track.'],
+    ['1.2.2', 'Captions (Prerecorded)', 'A', 'Prerecorded video with audio has accurate, synchronized captions.'],
+    ['1.2.3', 'Audio Description or Media Alternative (Prerecorded)', 'A', 'Video has audio description or a full text alternative.'],
+    ['1.2.4', 'Captions (Live)', 'AA', 'Live video with audio has captions.'],
+    ['1.2.5', 'Audio Description (Prerecorded)', 'AA', 'Prerecorded video has audio description of important visual information.'],
+    ['1.3.1', 'Info and Relationships', 'A', 'Headings, lists, tables, labels and groups are marked up, not only styled.'],
+    ['1.3.2', 'Meaningful Sequence', 'A', 'The reading (DOM) order matches the meaningful visual order.'],
+    ['1.3.3', 'Sensory Characteristics', 'A', 'Instructions do not rely only on shape, size, position or sound.'],
+    ['1.3.4', 'Orientation', 'AA', 'Content works in portrait and landscape unless an orientation is essential.'],
+    ['1.3.5', 'Identify Input Purpose', 'AA', 'Fields that collect user data have correct autocomplete values.'],
+    ['1.4.1', 'Use of Color', 'A', 'Color is not the only way information is conveyed (links, errors, states, charts).'],
+    ['1.4.2', 'Audio Control', 'A', 'Audio that plays automatically for more than 3 seconds can be paused or its volume controlled.'],
+    ['1.4.3', 'Contrast (Minimum)', 'AA', 'Text 4.5:1; large text (24px, or 18.66px bold) 3:1.'],
+    ['1.4.4', 'Resize Text', 'AA', 'Text resizes to 200% without loss of content or function.'],
+    ['1.4.5', 'Images of Text', 'AA', 'Real text is used instead of images of text (logos excepted).'],
+    ['1.4.10', 'Reflow', 'AA', 'No two-dimensional scrolling at 320 CSS px wide, except content that needs 2-D layout.'],
+    ['1.4.11', 'Non-text Contrast', 'AA', 'Control boundaries, focus and state indicators, and meaningful graphics reach 3:1.'],
+    ['1.4.12', 'Text Spacing', 'AA', 'No loss of content with line height 1.5, paragraph spacing 2×, letter 0.12em, word 0.16em.'],
+    ['1.4.13', 'Content on Hover or Focus', 'AA', 'Tooltips and popovers are dismissible (Esc), hoverable and persistent.'],
+  ]},
+  { p: 'Operable', items: [
+    ['2.1.1', 'Keyboard', 'A', 'All functionality works with the keyboard alone.'],
+    ['2.1.2', 'No Keyboard Trap', 'A', 'Focus can always move away with standard keys (or the method is explained).'],
+    ['2.1.4', 'Character Key Shortcuts', 'A', 'Single-character shortcuts can be turned off, remapped, or work only on focus.'],
+    ['2.2.1', 'Timing Adjustable', 'A', 'Time limits can be turned off, adjusted or extended.'],
+    ['2.2.2', 'Pause, Stop, Hide', 'A', 'Moving, blinking, scrolling or auto-updating content can be paused, stopped or hidden.'],
+    ['2.3.1', 'Three Flashes or Below Threshold', 'A', 'Nothing flashes more than three times in any one second (unless below thresholds).'],
+    ['2.4.1', 'Bypass Blocks', 'A', 'A skip link, landmarks or headings let users bypass repeated blocks.'],
+    ['2.4.2', 'Page Titled', 'A', 'Each page has a descriptive title.'],
+    ['2.4.3', 'Focus Order', 'A', 'Focus order preserves meaning and operability.'],
+    ['2.4.4', 'Link Purpose (In Context)', 'A', 'Link purpose is clear from the link text or its context.'],
+    ['2.4.5', 'Multiple Ways', 'AA', 'More than one way to find a page in a set (search, site map, navigation).'],
+    ['2.4.6', 'Headings and Labels', 'AA', 'Headings and labels describe the topic or purpose.'],
+    ['2.4.7', 'Focus Visible', 'AA', 'The keyboard focus indicator is visible.'],
+    ['2.5.1', 'Pointer Gestures', 'A', 'Multipoint or path-based gestures have a single-pointer alternative.'],
+    ['2.5.2', 'Pointer Cancellation', 'A', 'Actions fire on the up-event, or can be aborted or undone.'],
+    ['2.5.3', 'Label in Name', 'A', 'The accessible name contains the visible label text.'],
+    ['2.5.4', 'Motion Actuation', 'A', 'Functions triggered by device motion have a UI alternative and can be disabled.'],
+  ]},
+  { p: 'Understandable', items: [
+    ['3.1.1', 'Language of Page', 'A', 'The html lang attribute is set correctly.'],
+    ['3.1.2', 'Language of Parts', 'AA', 'Passages in another language are marked with lang.'],
+    ['3.2.1', 'On Focus', 'A', 'Receiving focus does not trigger a change of context.'],
+    ['3.2.2', 'On Input', 'A', 'Changing a setting does not unexpectedly change context.'],
+    ['3.2.3', 'Consistent Navigation', 'AA', 'Repeated navigation appears in the same relative order.'],
+    ['3.2.4', 'Consistent Identification', 'AA', 'Components with the same function are identified consistently.'],
+    ['3.3.1', 'Error Identification', 'A', 'Input errors are identified and described to the user in text.'],
+    ['3.3.2', 'Labels or Instructions', 'A', 'Inputs have visible labels or instructions.'],
+    ['3.3.3', 'Error Suggestion', 'AA', 'Suggestions for correcting errors are given when known.'],
+    ['3.3.4', 'Error Prevention (Legal, Financial, Data)', 'AA', 'Important submissions are reversible, checked, or confirmed.'],
+  ]},
+  { p: 'Robust', items: [
+    ['4.1.1', 'Parsing', 'A', 'In WCAG 2.1 errata (2023), W3C notes this criterion is always satisfied for HTML/XML content. It was removed in WCAG 2.2.'],
+    ['4.1.2', 'Name, Role, Value', 'A', 'Custom controls expose name, role, states and values to assistive technology.'],
+    ['4.1.3', 'Status Messages', 'AA', 'Status messages are announced without moving focus (role="status", "alert" or "log").'],
+  ]},
+];
+(() => {
+  const host = $('#checklist');
+  CHECKLIST.forEach((grp, gi) => {
+    const sec = document.createElement('section');
+    sec.className = 'principle-section';
+    sec.setAttribute('aria-labelledby', 'pr-' + gi);
+    sec.innerHTML = '<h4 id="pr-' + gi + '">' + (gi + 1) + '. ' + grp.p + ' (' + grp.items.length + ' criteria)</h4>';
+    grp.items.forEach(([num, name, lvl, hint]) => {
+      const key = num.replace(/\./g, '-');
+      const fs = document.createElement('fieldset');
+      fs.className = 'check-item';
+      fs.innerHTML =
+        '<legend>' + num + ' ' + esc(name) + ' (Level ' + lvl + ')</legend>' +
+        '<p class="hint" id="h-' + key + '"></p>' +
+        '<div class="choices-inline">' +
+          ['pass', 'fail', 'na'].map(v => '<label class="choice"><input type="radio" name="cl-' + key + '" value="' + v + '" aria-describedby="h-' + key + '"> ' + ({ pass: 'Pass', fail: 'Fail', na: 'Not applicable' })[v] + '</label>').join('') +
+        '</div>' +
+        '<div class="field" style="margin:0.4rem 0 0"><label for="n-' + key + '">Notes for ' + num + '</label><textarea id="n-' + key + '" rows="2"></textarea></div>';
+      fs.querySelector('.hint').textContent = hint;
+      fs.dataset.num = num; fs.dataset.name = name; fs.dataset.level = lvl; fs.dataset.principle = grp.p;
+      sec.appendChild(fs);
+    });
+    host.appendChild(sec);
+  });
+
+  let lastText = '';
+  function collect() {
+    return $$('.check-item', host).map(fs => ({
+      num: fs.dataset.num, name: fs.dataset.name, level: fs.dataset.level, p: fs.dataset.principle,
+      v: ($('input[type="radio"]:checked', fs) || {}).value || 'untested',
+      notes: $('textarea', fs).value.trim(),
+    }));
+  }
+  const pct = (pass, fail) => (pass + fail) ? Math.round(pass / (pass + fail) * 100) + '%' : 'n/a (nothing tested)';
+  $('#report-gen').addEventListener('click', () => {
+    const items = collect();
+    const count = (arr, v) => arr.filter(i => i.v === v).length;
+    const totals = { pass: count(items, 'pass'), fail: count(items, 'fail'), na: count(items, 'na'), untested: count(items, 'untested') };
+    const date = new Date().toLocaleString();
+    const byP = CHECKLIST.map(g => { const a = items.filter(i => i.p === g.p); return { p: g.p, pass: count(a, 'pass'), fail: count(a, 'fail'), na: count(a, 'na'), untested: count(a, 'untested') }; });
+    const failed = items.filter(i => i.v === 'fail');
+    const body = $('#report-body');
+    body.innerHTML =
+      '<p>Generated ' + esc(date) + '. Scope: WCAG 2.1 Level A and AA (50 success criteria).</p>' +
+      '<div class="stat-row">' +
+        '<div class="stat"><strong>' + totals.pass + '</strong>Pass</div>' +
+        '<div class="stat"><strong>' + totals.fail + '</strong>Fail</div>' +
+        '<div class="stat"><strong>' + totals.na + '</strong>Not applicable</div>' +
+        '<div class="stat"><strong>' + totals.untested + '</strong>Not tested</div>' +
+        '<div class="stat"><strong>' + pct(totals.pass, totals.fail) + '</strong>Pass rate</div>' +
+      '</div>' +
+      '<p class="hint">Pass rate = Pass ÷ (Pass + Fail). Not applicable and untested items are excluded. A single failure means the page does not conform to WCAG 2.1 AA.</p>' +
+      '<div class="table-scroll"><table><caption>Results by principle</caption><thead><tr><th scope="col">Principle</th><th scope="col">Pass</th><th scope="col">Fail</th><th scope="col">N/A</th><th scope="col">Not tested</th><th scope="col">Pass rate</th></tr></thead><tbody>' +
+        byP.map(r => '<tr><th scope="row">' + r.p + '</th><td>' + r.pass + '</td><td>' + r.fail + '</td><td>' + r.na + '</td><td>' + r.untested + '</td><td>' + pct(r.pass, r.fail) + '</td></tr>').join('') +
+      '</tbody></table></div>' +
+      '<h4>Failed criteria (' + failed.length + ')</h4>' +
+      (failed.length ? '<ul>' + failed.map(f => '<li><strong>' + f.num + ' ' + esc(f.name) + '</strong> (Level ' + f.level + ')' + (f.notes ? ': ' + esc(f.notes) : ': <em>no notes</em>') + '</li>').join('') + '</ul>' : '<p>No failures recorded.</p>') +
+      (totals.untested ? '<p><strong>Not yet tested:</strong> ' + items.filter(i => i.v === 'untested').map(i => i.num).join(', ') + '</p>' : '');
+    const lines = [
+      'A11y Lab – WCAG 2.1 AA audit report', 'Generated: ' + date, '',
+      'Summary: ' + totals.pass + ' pass, ' + totals.fail + ' fail, ' + totals.na + ' not applicable, ' + totals.untested + ' not tested (of 50).',
+      'Pass rate (pass / (pass + fail)): ' + pct(totals.pass, totals.fail), '', 'By principle:',
+      ...byP.map(r => '  ' + r.p + ': ' + r.pass + ' pass, ' + r.fail + ' fail, ' + r.na + ' n/a, ' + r.untested + ' not tested – pass rate ' + pct(r.pass, r.fail)),
+      '', 'Failed criteria (' + failed.length + '):',
+      ...(failed.length ? failed.map(f => '  - ' + f.num + ' ' + f.name + ' (Level ' + f.level + ')' + (f.notes ? ': ' + f.notes : '')) : ['  none']),
+    ];
+    if (totals.untested) lines.push('', 'Not yet tested: ' + items.filter(i => i.v === 'untested').map(i => i.num).join(', '));
+    lastText = lines.join('\n');
+    $('#report').hidden = false;
+    $('#report-status').textContent = '';
+    // WHY move focus to the report heading: the new content appears below the long checklist.
+    $('#report-title').focus();
+  });
+  $('#report-copy').addEventListener('click', async () => {
+    const status = $('#report-status');
+    try {
+      await navigator.clipboard.writeText(lastText);
+      status.textContent = 'Report copied to the clipboard as plain text.';
+    } catch (err) {
+      // Fallback for browsers or contexts where the async Clipboard API is blocked.
+      const ta = document.createElement('textarea');
+      ta.value = lastText; ta.setAttribute('readonly', ''); ta.className = 'visually-hidden';
+      document.body.appendChild(ta); ta.select();
+      let ok = false; try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+      ta.remove();
+      $('#report-copy').focus();
+      status.textContent = ok ? 'Report copied to the clipboard as plain text.' : 'Copy was blocked by the browser. Select the report text and copy it manually.';
+    }
+  });
+  $('#report-print').addEventListener('click', () => {
+    document.body.classList.add('print-report');
+    window.print();
+  });
+  window.addEventListener('afterprint', () => document.body.classList.remove('print-report'));
+})();
+</script>
+</body>
+</html>
